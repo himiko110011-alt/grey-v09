@@ -3,357 +3,430 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>當沖小幫手 格雷 (Grey) V0.9</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>格雷｜當沖小幫手</title>
   <style>
     :root {
-      --bg: #0f172a;          /* 深海石板底色 */
-      --panel: #1e293b;       /* 卡片底色 */
-      --border: #334155;      /* 邊框 */
-      --text: #f1f5f9;        /* 主文字 */
-      --muted: #94a3b8;       /* 次要文字 */
-      --accent: #38bdf8;      /* 亮藍強調 */
-      --up: #ef4444;          /* 台股紅漲 */
-      --down: #22c55e;        /* 台股綠跌 */
-      --warn: #f59e0b;        /* 警告黃 */
+      --bg: #111318;
+      --card: #1a1d24;
+      --card-2: #21252f;
+      --border: #2c313d;
+      --text: #e5e7eb;
+      --muted: #8b92a2;
+      --blue: #2563eb;
+      --up: #ef4444;
+      --down: #22c55e;
+      --signal-bg: #3b1c20;
+      --signal-border: #7f1d1d;
+      --btn-bg: #1f2926;
+      --btn-border: #2f453d;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
-    .container { max-width: 960px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
-    header h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
-    .badge { font-size: 0.75rem; background: #0284c7; padding: 3px 8px; border-radius: 999px; color: #fff; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-    .search-box { position: relative; display: flex; gap: 8px; }
-    input[type="text"], input[type="number"] {
-      flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: #0f172a; color: var(--text); font-size: 1rem;
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 18px 14px 36px; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+
+    /* 1. 頂部搜尋列 */
+    .topbar {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; position: relative;
     }
-    button {
-      padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.95rem; transition: 0.2s;
+    .brand { font-weight: 700; font-size: 1rem; padding: 0 6px; white-space: nowrap; }
+    .search-wrap { position: relative; flex: 1; display: flex; gap: 8px; }
+    .search-input {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px; font-size: 0.95rem;
     }
-    .btn-primary { background: var(--accent); color: #0f172a; }
-    .btn-primary:hover { opacity: 0.9; }
-    .btn-long { background: var(--up); color: #fff; flex: 1; }
-    .btn-short { background: var(--down); color: #fff; flex: 1; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-search {
+      background: var(--blue); color: #fff; border: none; border-radius: 7px;
+      padding: 8px 16px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .mode-pill {
+      font-size: 0.78rem; color: var(--muted); background: var(--bg);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; white-space: nowrap;
+    }
     #suggestions {
-      position: absolute; top: 100%; left: 0; right: 90px; background: #1e293b;
-      border: 1px solid var(--border); border-radius: 8px; max-height: 220px; overflow-y: auto; z-index: 100; display: none;
+      position: absolute; top: calc(100% + 4px); left: 0; right: 74px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 8px;
+      max-height: 240px; overflow-y: auto; z-index: 50; display: none;
     }
-    .suggestion-item { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
-    .suggestion-item:hover { background: #334155; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
-    .stat { background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
-    .stat .label { font-size: 0.8rem; color: var(--muted); }
-    .stat .val { font-size: 1.25rem; font-weight: bold; margin-top: 4px; }
-    .signal-box { padding: 14px; border-radius: 8px; margin-top: 12px; background: #0f172a; border-left: 5px solid var(--accent); }
-    .pos-actions { display: flex; gap: 12px; margin-top: 12px; }
-    .settings-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
-    .status-text { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
-    .chart-wrap { height: 280px; margin-top: 12px; }
+    .sug-item {
+      padding: 8px 12px; display: flex; justify-content: space-between; cursor: pointer;
+      border-bottom: 1px solid var(--border); font-size: 0.9rem;
+    }
+    .sug-item:last-child { border-bottom: none; }
+    .sug-item:hover { background: #2c3342; }
+
+    /* 2. 雙邊折疊評分卡 */
+    .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .side-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .side-head {
+      width: 100%; background: transparent; border: none; color: var(--text);
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; font-size: 0.9rem;
+    }
+    .side-body { display: none; padding: 0 14px 12px; font-size: 0.84rem; color: var(--muted); line-height: 1.6; }
+    .side-body.open { display: block; }
+
+    /* 3. 中央大訊號橫幅 */
+    .banner {
+      margin-top: 10px; background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 14px; text-align: center;
+    }
+    .banner.long-hit { background: var(--signal-bg); border-color: var(--signal-border); }
+    .banner.short-hit { background: #162b22; border-color: #14532d; }
+    .banner-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 4px; }
+    .banner-sub { font-size: 0.82rem; color: var(--muted); }
+
+    /* 4. 雙邊操作按鈕列 + 持倉狀態 */
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .pos-btn {
+      background: var(--btn-bg); border: 1px solid var(--btn-border); color: #cbd5e1;
+      border-radius: 8px; padding: 11px 12px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    }
+    .pos-btn.active-long { background: #451a1f; border-color: var(--up); color: #fecaca; }
+    .pos-btn.active-short { background: #143324; border-color: var(--down); color: #bbf7d0; }
+    .pos-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .pos-status {
+      margin-top: 8px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; text-align: center; font-size: 0.84rem; color: var(--muted);
+    }
+
+    /* 5. 下方 K 線圖區塊 */
+    .chart-card {
+      margin-top: 10px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .chart-meta {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .legend { display: flex; gap: 10px; align-items: center; }
+    .legend span::before { content: "— "; font-weight: 700; }
+    .l-ma5 { color: #eab308; }
+    .l-ma10 { color: #38bdf8; }
+    .l-ma20 { color: #c084fc; }
+    canvas { width: 100%; height: 290px; display: block; background: #151820; border-radius: 6px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>當沖小幫手 格雷 (Grey) <span class="badge">V0.9 全台股版</span></h1>
-      <div id="apiStatus" class="status-text">載入全台股清單中...</div>
-    </header>
-
-    <!-- 搜尋區 -->
-    <div class="card">
-      <div class="search-box">
-        <input type="text" id="stockInput" placeholder="輸入台股代號或名稱（例如：2330、台積電、1303、南亞）" autocomplete="off" />
-        <button class="btn-primary" onclick="loadStockData()">查詢</button>
+  <div class="wrap">
+    <!-- 1. 頂部搜尋列 -->
+    <div class="topbar">
+      <div class="brand">格雷</div>
+      <div class="search-wrap">
+        <input id="stockInput" class="search-input" type="text" placeholder="搜尋台股代號或名稱（如 1303、南亞、2330）" autocomplete="off" />
+        <button class="btn-search" onclick="queryStock()">搜尋</button>
         <div id="suggestions"></div>
       </div>
-      <div class="settings-row">
-        <label>結構防禦緩衝 (%)：
-          <input type="number" id="bufferPct" value="0.3" step="0.1" min="0" max="5" style="width:70px; padding:4px 8px;" />
-        </label>
-        <span id="stockMeta">尚未選擇股票</span>
+      <div id="modePill" class="mode-pill">載入清單中</div>
+    </div>
+
+    <!-- 2. 雙邊折疊評分卡 -->
+    <div class="sides">
+      <div class="side-card">
+        <button class="side-head" onclick="toggleSide('long')">
+          <span id="longHead">做多</span>
+          <span id="longSign">+</span>
+        </button>
+        <div id="longBody" class="side-body">尚未載入資料</div>
+      </div>
+      <div class="side-card">
+        <button class="side-head" onclick="toggleSide('short')">
+          <span id="shortHead">做空</span>
+          <span id="shortSign">+</span>
+        </button>
+        <div id="shortBody" class="side-body">尚未載入資料</div>
       </div>
     </div>
 
-    <!-- 數據總覽 -->
-    <div class="card" id="dataCard" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:baseline;">
-        <h2 id="stockTitle" style="margin:0;">--</h2>
-        <span id="dataDate" class="status-text">資料日期：--</span>
-      </div>
+    <!-- 3. 中央大訊號橫幅 -->
+    <div id="signalBanner" class="banner">
+      <div id="signalTitle" class="banner-title">等待查詢</div>
+      <div id="signalSub" class="banner-sub">輸入台股代號或名稱後按搜尋</div>
+    </div>
 
-      <div class="grid">
-        <div class="stat"><div class="label">最新收盤價</div><div class="val" id="valClose">--</div></div>
-        <div class="stat"><div class="label">漲跌 / 幅度</div><div class="val" id="valSpread">--</div></div>
-        <div class="stat"><div class="label">成交量 (張)</div><div class="val" id="valVol">--</div></div>
-        <div class="stat"><div class="label">開盤 / 最高 / 最低</div><div class="val" id="valOHL" style="font-size:1rem;">--</div></div>
-        <div class="stat"><div class="label">5MA / 10MA / 20MA</div><div class="val" id="valMAs" style="font-size:0.95rem;">--</div></div>
-        <div class="stat"><div class="label">格雷綜合評分</div><div class="val" id="valScore">--</div></div>
-      </div>
+    <!-- 4. 雙邊操作按鈕列 -->
+    <div class="actions">
+      <button id="btnLong" class="pos-btn" onclick="togglePos('LONG')" disabled>已買入做多</button>
+      <button id="btnShort" class="pos-btn" onclick="togglePos('SHORT')" disabled>已買入做空</button>
+    </div>
+    <div id="posStatus" class="pos-status">目前空手，等待進場訊號</div>
 
-      <!-- 格雷判讀 -->
-      <div class="signal-box" id="signalBox">
-        <strong>格雷分析：</strong><span id="signalText">載入中...</span>
+    <!-- 5. 下方 K 線圖區塊 -->
+    <div class="chart-card">
+      <div class="chart-meta">
+        <div id="chartInfo">尚未載入 K 線</div>
+        <div class="legend">
+          <span class="l-ma5">5MA</span>
+          <span class="l-ma10">10MA</span>
+          <span class="l-ma20">20MA</span>
+        </div>
       </div>
-
-      <!-- 雙邊持倉操作 -->
-      <div class="pos-actions">
-        <button id="btnLong" class="btn-long" onclick="togglePosition('LONG')">已買入做多</button>
-        <button id="btnShort" class="btn-short" onclick="togglePosition('SHORT')">已買入做空</button>
-      </div>
-      <div id="posStatus" class="status-text" style="margin-top:10px; font-size:0.95rem;">目前空手，點擊按鈕可鎖定方向並計算硬停損。</div>
-
-      <!-- K線/均線簡易圖表 -->
-      <div class="chart-wrap">
-        <canvas id="priceChart"></canvas>
-      </div>
+      <canvas id="klineCanvas" width="880" height="290"></canvas>
     </div>
   </div>
 
   <script>
-    const FINMIND_API = "https://api.finmindtrade.com/api/v4/data";
-    let allStocks = [];
-    let currentStock = null;
-    let chartInstance = null;
-    let position = null; // null | { side: 'LONG'|'SHORT', entry: number, stop: number }
-    let latestMetrics = null;
+    const API = "https://api.finmindtrade.com/api/v4/data";
+    const BUFFER = 0.003; // V0.9 結構防禦硬停損緩衝 0.3%
+    let stocks = [];
+    let current = null;
+    let latest = null;
+    let pos = null; // { side: 'LONG'|'SHORT', entry: number, stop: number }
 
-    // 1. 初始化載入所有台股清單（上市 + 上櫃）
-    async function initStockList() {
+    function toggleSide(side) {
+      const body = document.getElementById(side + "Body");
+      const sign = document.getElementById(side + "Sign");
+      const open = body.classList.toggle("open");
+      sign.textContent = open ? "−" : "+";
+    }
+
+    async function loadStockList() {
+      const pill = document.getElementById("modePill");
       try {
-        const res = await fetch(`${FINMIND_API}?dataset=TaiwanStockInfo`);
+        const res = await fetch(`${API}?dataset=TaiwanStockInfo`);
         const json = await res.json();
-        if (json.status === 200 && Array.isArray(json.data)) {
-          // 過濾掉重複代號並保留一般上市/上櫃標的
-          const map = new Map();
-          json.data.forEach(item => {
-            if (!map.has(item.stock_id) && item.stock_id.length <= 6) {
-              map.set(item.stock_id, {
-                id: item.stock_id,
-                name: item.stock_name,
-                type: item.type === "twse" ? "上市" : item.type === "tpex" ? "上櫃" : item.type
-              });
-            }
-          });
-          allStocks = Array.from(map.values());
-          document.getElementById("apiStatus").textContent = `已連線｜共載入 ${allStocks.length} 檔台股`;
-        } else {
-          throw new Error("API 回傳異常");
-        }
-      } catch (err) {
-        document.getElementById("apiStatus").textContent = "台股清單載入失敗（請確認網路或稍後再試）";
-        console.error(err);
+        const map = new Map();
+        (json.data || []).forEach(r => {
+          if (!map.has(r.stock_id) && r.stock_id.length <= 6) {
+            map.set(r.stock_id, { id: r.stock_id, name: r.stock_name });
+          }
+        });
+        stocks = Array.from(map.values());
+        pill.textContent = `日K｜${stocks.length}檔`;
+        queryStock("1303");
+      } catch (e) {
+        pill.textContent = "清單離線";
       }
     }
 
-    // 2. 搜尋自動補全
-    const stockInput = document.getElementById("stockInput");
-    const suggestionsDiv = document.getElementById("suggestions");
+    const input = document.getElementById("stockInput");
+    const sug = document.getElementById("suggestions");
 
-    stockInput.addEventListener("input", () => {
-      const q = stockInput.value.trim().toLowerCase();
-      if (!q) { suggestionsDiv.style.display = "none"; return; }
-      const matches = allStocks.filter(s => s.id.includes(q) || s.name.toLowerCase().includes(q)).slice(0, 12);
-      if (matches.length === 0) { suggestionsDiv.style.display = "none"; return; }
-      suggestionsDiv.innerHTML = matches.map(s => `
-        <div class="suggestion-item" onclick="selectStock('${s.id}', '${s.name}')">
-          <span><strong>${s.id}</strong> ${s.name}</span>
-          <span style="color:#94a3b8; font-size:0.8rem;">${s.type}</span>
-        </div>
-      `).join("");
-      suggestionsDiv.style.display = "block";
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      if (!q) { sug.style.display = "none"; return; }
+      const list = stocks.filter(s => s.id.includes(q) || s.name.toLowerCase().includes(q)).slice(0, 12);
+      if (!list.length) { sug.style.display = "none"; return; }
+      sug.innerHTML = list.map(s =>
+        `<div class="sug-item" onclick="pickStock('${s.id}','${s.name}')"><span><b>${s.id}</b> ${s.name}</span></div>`
+      ).join("");
+      sug.style.display = "block";
     });
 
-    function selectStock(id, name) {
-      stockInput.value = `${id} ${name}`;
-      suggestionsDiv.style.display = "none";
-      loadStockData(id);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") queryStock(); });
+    document.addEventListener("click", e => { if (!e.target.closest(".search-wrap")) sug.style.display = "none"; });
+
+    function pickStock(id, name) {
+      input.value = `${id} ${name}`;
+      sug.style.display = "none";
+      queryStock(id);
     }
 
-    // 3. 抓取詳細數據（近 60 日資料以計算 5/10/20MA 與 MACD）
-    async function loadStockData(forcedId = null) {
-      const raw = forcedId || stockInput.value.trim().split(" ")[0];
+    async function queryStock(forcedId = null) {
+      sug.style.display = "none";
+      const raw = (forcedId || input.value.trim().split(/\s+/)[0] || "").trim();
       if (!raw) return;
-      const stockInfo = allStocks.find(s => s.id === raw || s.name === raw);
-      const stockId = stockInfo ? stockInfo.id : raw;
-      const stockName = stockInfo ? stockInfo.name : stockId;
+      const found = stocks.find(s => s.id === raw || s.name === raw);
+      const id = found ? found.id : raw;
+      const name = found ? found.name : id;
+      current = { id, name };
+      if (!forcedId) input.value = `${id} ${name}`;
 
-      document.getElementById("stockMeta").textContent = `正在抓取 ${stockId} ${stockName} 數據...`;
+      document.getElementById("signalTitle").textContent = "讀取中...";
+      document.getElementById("signalSub").textContent = `正在抓取 ${id} ${name} 日K資料`;
 
-      const end = new Date();
       const start = new Date();
-      start.setDate(end.getDate() - 100);
-      const startStr = start.toISOString().split("T")[0];
+      start.setDate(start.getDate() - 120);
+      const startStr = start.toISOString().slice(0, 10);
 
       try {
-        const url = `${FINMIND_API}?dataset=TaiwanStockPrice&data_id=${stockId}&start_date=${startStr}`;
-        const res = await fetch(url);
+        const res = await fetch(`${API}?dataset=TaiwanStockPrice&data_id=${id}&start_date=${startStr}`);
         const json = await res.json();
-        if (json.status !== 200 || !json.data || json.data.length === 0) {
-          alert(`找不到 ${stockId} 的交易資料，請確認代號是否正確。`);
+        const rows = (json.data || []).filter(r => r.close > 0);
+        if (!rows.length) {
+          document.getElementById("signalTitle").textContent = "查無資料";
+          document.getElementById("signalSub").textContent = `找不到 ${id} 的交易資料`;
           return;
         }
-        currentStock = { id: stockId, name: stockName, type: stockInfo ? stockInfo.type : "" };
-        renderAnalysis(json.data);
-      } catch (err) {
-        alert("抓取股價失敗，可能受限於 API 流量限制或網路問題。");
-        console.error(err);
+        runGrey(rows);
+      } catch (e) {
+        document.getElementById("signalTitle").textContent = "API 連線失敗";
+        document.getElementById("signalSub").textContent = "請稍後再試或檢查網路";
       }
     }
 
-    // 4. 技術指標計算 (MA, EMA, MACD)
-    function calcMA(arr, period) {
-      return arr.map((_, i) => {
-        if (i < period - 1) return null;
-        const slice = arr.slice(i - period + 1, i + 1);
-        return slice.reduce((a, b) => a + b, 0) / period;
-      });
+    function calcMA(arr, n) {
+      return arr.map((_, i) => i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+    }
+    function calcEMA(arr, n) {
+      const k = 2 / (n + 1), out = [arr[0]];
+      for (let i = 1; i < arr.length; i++) out.push(arr[i] * k + out[i - 1] * (1 - k));
+      return out;
     }
 
-    function calcEMA(arr, period) {
-      const k = 2 / (period + 1);
-      const ema = [arr[0]];
-      for (let i = 1; i < arr.length; i++) {
-        ema.push(arr[i] * k + ema[i - 1] * (1 - k));
-      }
-      return ema;
-    }
-
-    function renderAnalysis(rows) {
+    function runGrey(rows) {
       const closes = rows.map(r => r.close);
-      const vols = rows.map(r => Math.round(r.Trading_Volume / 1000)); // 轉成「張」
-      const dates = rows.map(r => r.date);
-
+      const vols = rows.map(r => r.Trading_Volume / 1000);
       const ma5 = calcMA(closes, 5);
       const ma10 = calcMA(closes, 10);
       const ma20 = calcMA(closes, 20);
       const vol5 = calcMA(vols, 5);
-
-      const ema12 = calcEMA(closes, 12);
-      const ema26 = calcEMA(closes, 26);
+      const ema12 = calcEMA(closes, 12), ema26 = calcEMA(closes, 26);
       const dif = ema12.map((v, i) => v - ema26[i]);
       const dea = calcEMA(dif, 9);
-      const macdHist = dif.map((v, i) => v - dea[i]);
+      const hist = dif.map((v, i) => v - dea[i]);
 
-      const idx = rows.length - 1;
-      const last = rows[idx];
-      const prev = rows[idx - 1] || last;
-      const spreadPct = ((last.spread / (last.close - last.spread)) * 100).toFixed(2);
+      const i = rows.length - 1;
+      const r = rows[i];
+      const warmup = rows.length < 20 || ma20[i] === null;
 
-      // 顯示基本數據
-      document.getElementById("dataCard").style.display = "block";
-      document.getElementById("stockTitle").textContent = `${currentStock.id} ${currentStock.name}`;
-      document.getElementById("stockMeta").textContent = `${currentStock.type}｜共取得 ${rows.length} 根 K 棒`;
-      document.getElementById("dataDate").textContent = `最新資料日期：${last.date}`;
+      let lScore = 0, sScore = 0;
+      const lNotes = [], sNotes = [];
+      if (!warmup) {
+        const c1 = r.close > ma5[i] && r.close > ma10[i] && r.close > ma20[i];
+        const c2 = ma5[i] > ma5[i - 1] && ma10[i] > ma10[i - 1];
+        const c3 = hist[i] > hist[i - 1];
+        const c4 = vols[i] > (vol5[i] || 0);
+        if (c1) { lScore++; lNotes.push("站上均線"); }
+        if (c2) { lScore++; lNotes.push("均線向上"); }
+        if (c3) { lScore++; lNotes.push("MACD轉強"); }
+        if (c4) { lScore++; lNotes.push("量能放大"); }
 
-      const closeEl = document.getElementById("valClose");
-      closeEl.textContent = last.close.toFixed(2);
-      closeEl.style.color = last.spread > 0 ? "var(--up)" : last.spread < 0 ? "var(--down)" : "var(--text)";
-
-      const spreadEl = document.getElementById("valSpread");
-      spreadEl.textContent = `${last.spread > 0 ? "+" : ""}${last.spread.toFixed(2)} (${spreadPct}%)`;
-      spreadEl.style.color = closeEl.style.color;
-
-      document.getElementById("valVol").textContent = vols[idx].toLocaleString();
-      document.getElementById("valOHL").textContent = `${last.open} / ${last.max} / ${last.min}`;
-
-      const isWarmup = rows.length < 20 || ma20[idx] === null;
-      document.getElementById("valMAs").textContent = isWarmup
-        ? "暖機中 (<20根)"
-        : `${ma5[idx].toFixed(1)} / ${ma10[idx].toFixed(1)} / ${ma20[idx].toFixed(1)}`;
-
-      // 格雷 4 項評分 (以做多視角示範，空方反向)
-      let score = 0;
-      let reasons = [];
-      if (!isWarmup) {
-        if (last.close > ma5[idx] && last.close > ma10[idx] && last.close > ma20[idx]) { score++; reasons.push("價格站上 5/10/20MA"); }
-        if (ma5[idx] > ma5[idx - 1] && ma10[idx] > ma10[idx - 1]) { score++; reasons.push("短均線向上翻揚"); }
-        if (macdHist[idx] > macdHist[idx - 1]) { score++; reasons.push("MACD 動能增強"); }
-        if (vols[idx] > (vol5[idx] || 0)) { score++; reasons.push("量能高於 5 日均量"); }
+        const d1 = r.close < ma5[i] && r.close < ma10[i] && r.close < ma20[i];
+        const d2 = ma5[i] < ma5[i - 1] && ma10[i] < ma10[i - 1];
+        const d3 = hist[i] < hist[i - 1];
+        if (d1) { sScore++; sNotes.push("跌破均線"); }
+        if (d2) { sScore++; sNotes.push("均線向下"); }
+        if (d3) { sScore++; sNotes.push("MACD轉弱"); }
+        if (c4) { sScore++; sNotes.push("量能放大"); }
       }
 
-      const tier = isWarmup ? "暖機中" : score === 4 ? "4/4 強勢" : score === 3 ? "3/4 偏強" : "2/4 以下 觀望";
-      document.getElementById("valScore").textContent = tier;
-      document.getElementById("signalText").textContent = isWarmup
-        ? "資料不足 20 根，處於均線暖機階段，暫不給出方向建議。"
-        : `${tier}。符合條件：${reasons.length ? reasons.join("、") : "無明顯多方訊號"}。`;
+      document.getElementById("longHead").textContent = warmup ? "做多（暖機）" : `做多 ${lScore}/4`;
+      document.getElementById("shortHead").textContent = warmup ? "做空（暖機）" : `做空 ${sScore}/4`;
+      document.getElementById("longBody").textContent = warmup ? "資料不足 20 根" : (lNotes.join("、") || "無符合條件");
+      document.getElementById("shortBody").textContent = warmup ? "資料不足 20 根" : (sNotes.join("、") || "無符合條件");
 
-      // 儲存最新數值供持倉停損計算使用
-      latestMetrics = {
-        close: last.close,
-        recentLow: Math.min(...rows.slice(-3).map(r => r.min)),
-        recentHigh: Math.max(...rows.slice(-3).map(r => r.max))
+      const banner = document.getElementById("signalBanner");
+      const title = document.getElementById("signalTitle");
+      const sub = document.getElementById("signalSub");
+      banner.className = "banner";
+
+      if (warmup) {
+        title.textContent = "暖機中";
+        sub.textContent = "均線資料不足 20 根，暫不給出標準進場";
+      } else if (lScore === 4) {
+        banner.classList.add("long-hit");
+        title.textContent = "4/4 標準進場（多）";
+        sub.textContent = `${current.id} ${current.name}｜收 ${r.close}｜${lNotes.join("、")}`;
+      } else if (sScore === 4) {
+        banner.classList.add("short-hit");
+        title.textContent = "4/4 標準進場（空）";
+        sub.textContent = `${current.id} ${current.name}｜收 ${r.close}｜${sNotes.join("、")}`;
+      } else {
+        const best = lScore >= sScore ? `多 ${lScore}/4` : `空 ${sScore}/4`;
+        title.textContent = `${best} 觀望`;
+        sub.textContent = `${current.id} ${current.name}｜收 ${r.close}｜${r.date}`;
+      }
+
+      latest = {
+        close: r.close,
+        low3: Math.min(...rows.slice(-3).map(x => x.min)),
+        high3: Math.max(...rows.slice(-3).map(x => x.max))
       };
+      document.getElementById("btnLong").disabled = false;
+      document.getElementById("btnShort").disabled = false;
 
-      drawChart(dates.slice(-30), closes.slice(-30), ma5.slice(-30), ma10.slice(-30), ma20.slice(-30));
+      document.getElementById("chartInfo").textContent =
+        `${current.id} ${current.name}・日K・${r.date}・收 ${r.close}・量 ${Math.round(vols[i]).toLocaleString()}張`;
+
+      drawKline(rows.slice(-35), ma5.slice(-35), ma10.slice(-35), ma20.slice(-35));
     }
 
-    // 5. 雙邊持倉鎖定與結構防禦停損 (預設 0.3% 緩衝)
-    function togglePosition(side) {
-      if (!latestMetrics) return;
-      const btnLong = document.getElementById("btnLong");
-      const btnShort = document.getElementById("btnShort");
-      const posStatus = document.getElementById("posStatus");
-      const buf = parseFloat(document.getElementById("bufferPct").value || 0.3) / 100;
+    function togglePos(side) {
+      if (!latest) return;
+      const bL = document.getElementById("btnLong");
+      const bS = document.getElementById("btnShort");
+      const st = document.getElementById("posStatus");
 
-      // 第二次點擊同方向 -> 結算平倉
-      if (position && position.side === side) {
-        const diff = side === "LONG" ? latestMetrics.close - position.entry : position.entry - latestMetrics.close;
-        const pct = ((diff / position.entry) * 100).toFixed(2);
-        posStatus.innerHTML = `已結算平倉（${side === "LONG" ? "做多" : "做空"}）：進場 <strong>${position.entry}</strong> → 出場 <strong>${latestMetrics.close}</strong>，價差 <strong>${diff.toFixed(2)} (${pct}%)</strong>`;
-        position = null;
-        btnLong.disabled = false;
-        btnShort.disabled = false;
-        btnLong.textContent = "已買入做多";
-        btnShort.textContent = "已買入做空";
+      if (pos && pos.side === side) {
+        const diff = side === "LONG" ? latest.close - pos.entry : pos.entry - latest.close;
+        const pct = ((diff / pos.entry) * 100).toFixed(2);
+        st.textContent = `已結算（${side === "LONG" ? "做多" : "做空"}）：進 ${pos.entry} → 出 ${latest.close}（${diff >= 0 ? "+" : ""}${diff.toFixed(2)} / ${pct}%）`;
+        pos = null;
+        bL.disabled = false; bS.disabled = false;
+        bL.className = "pos-btn"; bS.className = "pos-btn";
+        bL.textContent = "已買入做多"; bS.textContent = "已買入做空";
         return;
       }
 
-      // 進場鎖定另一邊
       if (side === "LONG") {
-        const hardStop = (latestMetrics.recentLow * (1 - buf)).toFixed(2);
-        position = { side: "LONG", entry: latestMetrics.close, stop: hardStop };
-        btnShort.disabled = true;
-        btnLong.textContent = "再次點擊平倉 (做多中)";
-        posStatus.innerHTML = `已鎖定 <strong>做多</strong>｜進場參考：<strong>${position.entry}</strong>｜單一硬停損 (近3根低點 - ${buf*100}%)：<strong>${hardStop}</strong>`;
+        const stop = (latest.low3 * (1 - BUFFER)).toFixed(2);
+        pos = { side: "LONG", entry: latest.close, stop };
+        bS.disabled = true;
+        bL.className = "pos-btn active-long";
+        bL.textContent = "做多中（再點平倉）";
+        st.textContent = `持倉做多｜參考進場 ${pos.entry}｜硬停損 ${stop}（近3日低 -0.3%）`;
       } else {
-        const hardStop = (latestMetrics.recentHigh * (1 + buf)).toFixed(2);
-        position = { side: "SHORT", entry: latestMetrics.close, stop: hardStop };
-        btnLong.disabled = true;
-        btnShort.textContent = "再次點擊平倉 (做空中)";
-        posStatus.innerHTML = `已鎖定 <strong>做空</strong>｜進場參考：<strong>${position.entry}</strong>｜單一硬停損 (近3根高點 + ${buf*100}%)：<strong>${hardStop}</strong>`;
+        const stop = (latest.high3 * (1 + BUFFER)).toFixed(2);
+        pos = { side: "SHORT", entry: latest.close, stop };
+        bL.disabled = true;
+        bS.className = "pos-btn active-short";
+        bS.textContent = "做空中（再點平倉）";
+        st.textContent = `持倉做空｜參考進場 ${pos.entry}｜硬停損 ${stop}（近3日高 +0.3%）`;
       }
     }
 
-    // 6. 繪製簡易收盤與均線圖
-    function drawChart(labels, closeData, ma5Data, ma10Data, ma20Data) {
-      const ctx = document.getElementById("priceChart").getContext("2d");
-      if (chartInstance) chartInstance.destroy();
-      chartInstance = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            { label: "收盤價", data: closeData, borderColor: "#f1f5f9", borderWidth: 2, tension: 0.1, pointRadius: 2 },
-            { label: "5MA", data: ma5Data, borderColor: "#38bdf8", borderWidth: 1.5, pointRadius: 0 },
-            { label: "10MA", data: ma10Data, borderColor: "#f59e0b", borderWidth: 1.5, pointRadius: 0 },
-            { label: "20MA", data: ma20Data, borderColor: "#a855f7", borderWidth: 1.5, pointRadius: 0 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: "#cbd5e1" } } },
-          scales: {
-            x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "#1e293b" } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
-          }
-        }
+    function drawKline(rows, m5, m10, m20) {
+      const c = document.getElementById("klineCanvas");
+      const ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { l: 14, r: 58, t: 14, b: 22 };
+      const highs = rows.map(r => r.max), lows = rows.map(r => r.min);
+      const maxP = Math.max(...highs), minP = Math.min(...lows);
+      const span = Math.max(maxP - minP, 0.01);
+      const yOf = p => pad.t + (1 - (p - minP) / span) * (H - pad.t - pad.b);
+
+      // 水平格線與右軸價格
+      ctx.strokeStyle = "#232836"; ctx.fillStyle = "#7c8496"; ctx.font = "11px sans-serif";
+      for (let g = 0; g <= 4; g++) {
+        const y = pad.t + (g / 4) * (H - pad.t - pad.b);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        const price = (maxP - (g / 4) * span).toFixed(1);
+        ctx.fillText(price, W - pad.r + 6, y + 4);
+      }
+
+      const step = (W - pad.l - pad.r) / rows.length;
+      const bw = Math.max(3, step * 0.62);
+
+      rows.forEach((r, idx) => {
+        const x = pad.l + idx * step + step / 2;
+        const up = r.close >= r.open;
+        const color = up ? "#ef4444" : "#22c55e";
+        ctx.strokeStyle = color; ctx.fillStyle = color;
+        ctx.beginPath(); ctx.moveTo(x, yOf(r.max)); ctx.lineTo(x, yOf(r.min)); ctx.stroke();
+        const yO = yOf(r.open), yC = yOf(r.close);
+        ctx.fillRect(x - bw / 2, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
       });
+
+      const drawLine = (arr, color) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.beginPath();
+        let started = false;
+        arr.forEach((v, idx) => {
+          if (v == null) return;
+          const x = pad.l + idx * step + step / 2, y = yOf(v);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      drawLine(m5, "#eab308");
+      drawLine(m10, "#38bdf8");
+      drawLine(m20, "#c084fc");
     }
 
-    initStockList();
+    loadStockList();
   </script>
 </body>
 </html>
