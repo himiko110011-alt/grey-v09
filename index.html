@@ -3,271 +3,357 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>當沖小幫手「格雷」 V0.9 - 深海石板護眼版</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <title>當沖小幫手 格雷 (Grey) V0.9</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg-page: #1A2029;
-      --bg-card: #222A35;
-      --bg-subtle: #28313E;
-      --border-soft: #313B4A;
-      --text-main: #DCE2EA;
-      --text-sub: #8E9AAB;
-      --sage: #62A388;
-      --sage-solid: #4B856D;
-      --sage-soft: rgba(98, 163, 136, 0.16);
-      --terra: #C96A63;
-      --terra-solid: #B5544E;
-      --terra-soft: rgba(201, 106, 99, 0.16);
-      --amber: #D4A359;
-      --amber-soft: rgba(212, 163, 89, 0.16);
-      --slate-blue: #6A90B8;
+      --bg: #0f172a;          /* 深海石板底色 */
+      --panel: #1e293b;       /* 卡片底色 */
+      --border: #334155;      /* 邊框 */
+      --text: #f1f5f9;        /* 主文字 */
+      --muted: #94a3b8;       /* 次要文字 */
+      --accent: #38bdf8;      /* 亮藍強調 */
+      --up: #ef4444;          /* 台股紅漲 */
+      --down: #22c55e;        /* 台股綠跌 */
+      --warn: #f59e0b;        /* 警告黃 */
     }
-    * { box-sizing: border-box; }
-    body {
-      background-color: var(--bg-page);
-      color: var(--text-main);
-      font-family: 'Inter', 'Noto Sans TC', sans-serif;
-      margin: 0;
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    header h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
+    .badge { font-size: 0.75rem; background: #0284c7; padding: 3px 8px; border-radius: 999px; color: #fff; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .search-box { position: relative; display: flex; gap: 8px; }
+    input[type="text"], input[type="number"] {
+      flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 1rem;
     }
-    .font-mono-num {
-      font-family: 'JetBrains Mono', monospace;
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.95rem; transition: 0.2s;
     }
-    .paper-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-soft);
-      border-radius: 12px;
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-long { background: var(--up); color: #fff; flex: 1; }
+    .btn-short { background: var(--down); color: #fff; flex: 1; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #suggestions {
+      position: absolute; top: 100%; left: 0; right: 90px; background: #1e293b;
+      border: 1px solid var(--border); border-radius: 8px; max-height: 220px; overflow-y: auto; z-index: 100; display: none;
     }
-    .diamond-hitbox {
-      min-width: 34px;
-      min-height: 34px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      transition: background-color 0.15s ease;
-    }
-    .diamond-hitbox:hover {
-      background-color: rgba(220, 226, 234, 0.12);
-    }
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
+    .suggestion-item { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+    .suggestion-item:hover { background: #334155; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
+    .stat { background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+    .stat .label { font-size: 0.8rem; color: var(--muted); }
+    .stat .val { font-size: 1.25rem; font-weight: bold; margin-top: 4px; }
+    .signal-box { padding: 14px; border-radius: 8px; margin-top: 12px; background: #0f172a; border-left: 5px solid var(--accent); }
+    .pos-actions { display: flex; gap: 12px; margin-top: 12px; }
+    .settings-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+    .status-text { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+    .chart-wrap { height: 280px; margin-top: 12px; }
   </style>
 </head>
-<body class="min-h-screen py-4 px-3 sm:px-5">
-  <div class="max-w-3xl mx-auto flex flex-col gap-3">
-    <header class="paper-card p-3 flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-2 pr-1">
-        <span class="text-lg font-bold tracking-tight" style="color: var(--text-main);">格雷</span>
-        <span class="text-[11px] font-mono-num px-1.5 py-0.5 rounded" style="background: var(--bg-subtle); color: var(--text-sub);">V0.9</span>
-      </div>
-      <div class="flex-1 min-w-[160px] flex items-center gap-2">
-        <input id="symbolInput" type="text" value="1303 南亞" list="presetSymbols" placeholder="輸入股號或名稱（例如 1303）"
-          class="w-full px-3 py-2 text-sm rounded-lg outline-none transition"
-          style="background: var(--bg-page); border: 1px solid var(--border-soft); color: var(--text-main);" />
-        <datalist id="presetSymbols">
-          <option value="1303 南亞"></option>
-          <option value="2330 台積電"></option>
-          <option value="2603 長榮"></option>
-        </datalist>
-        <button id="searchBtn" type="button" class="px-4 py-2 text-sm font-medium rounded-lg shrink-0 transition hover:opacity-90"
-          style="background: var(--slate-blue); color: #F5F7FA;">搜尋</button>
-      </div>
-      <button id="toggleDrawerBtn" type="button" class="px-2.5 py-2 text-xs rounded-lg shrink-0 transition hover:opacity-90"
-        style="background: var(--bg-subtle); color: var(--text-sub); border: 1px solid var(--border-soft);">測試 / 匯入</button>
+<body>
+  <div class="container">
+    <header>
+      <h1>當沖小幫手 格雷 (Grey) <span class="badge">V0.9 全台股版</span></h1>
+      <div id="apiStatus" class="status-text">載入全台股清單中...</div>
     </header>
 
-    <section id="toolsDrawer" class="hidden paper-card p-3 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button id="playPauseBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition hover:opacity-90" style="background: var(--sage-solid); color: #F5F7FA;">播放</button>
-          <button id="stepBackBtn" type="button" class="px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-subtle); color: var(--text-main);">上一根</button>
-          <button id="stepBtn" type="button" class="px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-subtle); color: var(--text-main);">單步</button>
-          <button id="resetBtn" type="button" class="px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-subtle); color: var(--text-main);">重置</button>
-          <button id="jumpStopDemoBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition hover:opacity-90" style="background: var(--terra-soft); color: #E2908A; border: 1px solid rgba(201,106,99,0.4);">跳至硬停損示範</button>
-        </div>
-        <label for="csvFileInput" class="cursor-pointer px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-page); border: 1px solid var(--border-soft); color: var(--text-main);">匯入 CSV</label>
-        <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+    <!-- 搜尋區 -->
+    <div class="card">
+      <div class="search-box">
+        <input type="text" id="stockInput" placeholder="輸入台股代號或名稱（例如：2330、台積電、1303、南亞）" autocomplete="off" />
+        <button class="btn-primary" onclick="loadStockData()">查詢</button>
+        <div id="suggestions"></div>
       </div>
-      <div class="flex items-center gap-2 text-xs" style="color: var(--text-sub);">
-        <span class="shrink-0 font-mono-num" id="barCounterText">10 / 40</span>
-        <input id="progressSlider" type="range" min="1" max="40" value="10" class="w-full accent-[#6A90B8] cursor-pointer" />
-        <span class="shrink-0 font-mono-num" id="curTimeBadge">--:--</span>
+      <div class="settings-row">
+        <label>結構防禦緩衝 (%)：
+          <input type="number" id="bufferPct" value="0.3" step="0.1" min="0" max="5" style="width:70px; padding:4px 8px;" />
+        </label>
+        <span id="stockMeta">尚未選擇股票</span>
       </div>
-    </section>
+    </div>
 
-    <section class="grid grid-cols-2 gap-3">
-      <div id="modeLongBtn" role="button" tabindex="0" class="paper-card px-3 py-2 flex items-center justify-between cursor-pointer select-none transition">
-        <span class="flex items-center gap-2 font-bold text-base pl-1"><span>做多</span></span>
-        <button id="longSettingsBtn" type="button" title="做多細項設定" aria-label="做多細項設定" class="diamond-hitbox text-base" style="color: var(--text-sub);">◆</button>
+    <!-- 數據總覽 -->
+    <div class="card" id="dataCard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+        <h2 id="stockTitle" style="margin:0;">--</h2>
+        <span id="dataDate" class="status-text">資料日期：--</span>
       </div>
-      <div id="modeShortBtn" role="button" tabindex="0" class="paper-card px-3 py-2 flex items-center justify-between cursor-pointer select-none transition">
-        <span class="flex items-center gap-2 font-bold text-base pl-1"><span>做空</span></span>
-        <button id="shortSettingsBtn" type="button" title="做空細項設定" aria-label="做空細項設定" class="diamond-hitbox text-base" style="color: var(--text-sub);">◆</button>
-      </div>
-    </section>
 
-    <section id="signalCard" class="paper-card p-5 text-center transition">
-      <div id="signalConclusion" class="text-2xl sm:text-[26px] font-bold tracking-tight">目前建議：觀望</div>
-      <div id="signalReason" class="text-sm mt-1.5" style="color: var(--text-sub);">均線暖機中，缺少 20MA</div>
-    </section>
-
-    <section class="grid grid-cols-2 gap-3">
-      <button id="posLongBtn" type="button" class="px-4 py-3.5 rounded-[12px] text-sm sm:text-base font-bold transition border">已買入做多</button>
-      <button id="posShortBtn" type="button" class="px-4 py-3.5 rounded-[12px] text-sm sm:text-base font-bold transition border">已買入做空</button>
-    </section>
-
-    <section id="positionAlertBox" class="paper-card px-4 py-3.5 text-center transition">
-      <div id="posNumbersLine" class="text-sm sm:text-base font-mono-num font-semibold">目前空手，等待進場訊號</div>
-      <div id="posDirectiveLine" class="text-xs sm:text-sm mt-1" style="color: var(--text-sub);">依上方建議與紀律操作</div>
-    </section>
-
-    <section class="paper-card p-3 flex flex-col">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 text-xs" style="border-bottom: 1px solid var(--border-soft); color: var(--text-sub);">
-        <div class="flex items-center gap-3 flex-wrap">
-          <span id="chartTitle" class="font-bold" style="color: var(--text-main);">1303 南亞・5分K</span>
-          <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#D4A359;"></span>5均線</span>
-          <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#6A90B8;"></span>10均線</span>
-          <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#9A86B5;"></span>20均線</span>
-        </div>
-        <div id="ohlcText" class="font-mono-num text-[11px]">開:-- 高:-- 低:-- 收:--</div>
+      <div class="grid">
+        <div class="stat"><div class="label">最新收盤價</div><div class="val" id="valClose">--</div></div>
+        <div class="stat"><div class="label">漲跌 / 幅度</div><div class="val" id="valSpread">--</div></div>
+        <div class="stat"><div class="label">成交量 (張)</div><div class="val" id="valVol">--</div></div>
+        <div class="stat"><div class="label">開盤 / 最高 / 最低</div><div class="val" id="valOHL" style="font-size:1rem;">--</div></div>
+        <div class="stat"><div class="label">5MA / 10MA / 20MA</div><div class="val" id="valMAs" style="font-size:0.95rem;">--</div></div>
+        <div class="stat"><div class="label">格雷綜合評分</div><div class="val" id="valScore">--</div></div>
       </div>
-      <div id="chartContainer" class="relative w-full h-[320px] sm:h-[380px]">
-        <canvas id="klineCanvas"></canvas>
-      </div>
-    </section>
-  </div>
 
-  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(15,19,25,0.68); backdrop-filter: blur(2px);">
-    <div class="paper-card w-full max-w-sm p-5 space-y-4">
-      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--border-soft);">
-        <h3 id="settingsModalTitle" class="font-bold text-base">做多細項設定</h3>
-        <button id="closeSettingsBtn" type="button" class="text-xl leading-none px-1" style="color: var(--text-sub);">&times;</button>
+      <!-- 格雷判讀 -->
+      <div class="signal-box" id="signalBox">
+        <strong>格雷分析：</strong><span id="signalText">載入中...</span>
       </div>
-      <div class="space-y-3 text-sm">
-        <label class="flex items-center justify-between gap-3 cursor-pointer"><span>啟用均線暖機降階（5～19 根）</span><input id="optWarmup" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" /></label>
-        <label class="flex items-center justify-between gap-3 cursor-pointer"><span>啟用放量加分（非硬性卡關）</span><input id="optVolumeBonus" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" /></label>
-        <label class="flex items-center justify-between gap-3 cursor-pointer"><span>啟用近區間高低點防守</span><input id="optRangeDefense" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" /></label>
-        <div class="pt-1">
-          <div class="flex items-center justify-between text-xs mb-1" style="color: var(--text-sub);"><span>防守區間根數</span><span id="optRangeNLabel" class="font-mono-num font-semibold" style="color: var(--text-main);">5 根</span></div>
-          <input id="optRangeN" type="range" min="3" max="10" step="1" class="w-full accent-[#6A90B8]" />
-        </div>
-        <div class="pt-1">
-          <div class="flex items-center justify-between text-xs mb-1" style="color: var(--text-sub);"><span>硬停損緩衝比例</span><span id="optBufferLabel" class="font-mono-num font-semibold" style="color: var(--terra);">0.3%</span></div>
-          <input id="optBufferPct" type="range" min="0" max="1" step="0.1" class="w-full accent-[#C96A63]" />
-        </div>
-        <label class="flex items-center justify-between gap-3 cursor-pointer pt-1"><span>啟用尾盤防呆提醒（12:30 後）</span><input id="optLateAlert" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" /></label>
+
+      <!-- 雙邊持倉操作 -->
+      <div class="pos-actions">
+        <button id="btnLong" class="btn-long" onclick="togglePosition('LONG')">已買入做多</button>
+        <button id="btnShort" class="btn-short" onclick="togglePosition('SHORT')">已買入做空</button>
       </div>
-      <div class="flex justify-end gap-2 pt-2" style="border-top: 1px solid var(--border-soft);">
-        <button id="saveSettingsBtn" type="button" class="px-4 py-2 text-sm font-medium rounded-lg" style="background: var(--sage-solid); color: #F5F7FA;">套用設定</button>
+      <div id="posStatus" class="status-text" style="margin-top:10px; font-size:0.95rem;">目前空手，點擊按鈕可鎖定方向並計算硬停損。</div>
+
+      <!-- K線/均線簡易圖表 -->
+      <div class="chart-wrap">
+        <canvas id="priceChart"></canvas>
       </div>
     </div>
   </div>
 
-  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg text-xs font-medium" style="background: #2E3947; color: var(--text-main); border: 1px solid var(--border-soft);"></div>
-
   <script>
-    const GAS_ORIGIN = 'https://script.google.com';
-    const GAS_ID = 'AKfycbwBthqmNCRFlvVqs9QcWoh-JBfDMh4QPOayMRpZ6hCfB-_Dg5WozHxocpOHBrdVzN1-';
+    const FINMIND_API = "https://api.finmindtrade.com/api/v4/data";
+    let allStocks = [];
+    let currentStock = null;
+    let chartInstance = null;
+    let position = null; // null | { side: 'LONG'|'SHORT', entry: number, stop: number }
+    let latestMetrics = null;
 
-    function defaultStrategyConfig() {
-      return { useWarmup: true, useVolumeBonus: true, useRangeDefense: true, rangeN: 5, bufferPct: 0.3, useLateAlert: true };
-    }
-    const state = {
-      symbol: '1303 南亞', mode: 'long', bars: [], cursor: 10,
-      isPlaying: false, timerId: null, editingSide: 'long',
-      configs: { long: defaultStrategyConfig(), short: defaultStrategyConfig() },
-      position: null
-    };
-    function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      if (!box) return;
-      box.textContent = msg;
-      box.classList.remove('hidden');
-      clearTimeout(box._t);
-      box._t = setTimeout(() => box.classList.add('hidden'), 2800);
-    }
-    function extractCode(raw) {
-      const m = String(raw || '').trim().match(/[A-Za-z0-9]+/);
-      return m ? m[0].toUpperCase() : '1303';
-    }
-    async function fetchGasBars(raw) {
-      const code = extractCode(raw);
-      const url = `${GAS_ORIGIN}/macros/s/${GAS_ID}/exec?symbol=${encodeURIComponent(code)}`;
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 12000);
+    // 1. 初始化載入所有台股清單（上市 + 上櫃）
+    async function initStockList() {
       try {
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (!data || !data.ok || !Array.isArray(data.bars) || data.bars.length < 2) {
-          throw new Error(data?.error || '無有效 K 線資料');
+        const res = await fetch(`${FINMIND_API}?dataset=TaiwanStockInfo`);
+        const json = await res.json();
+        if (json.status === 200 && Array.isArray(json.data)) {
+          // 過濾掉重複代號並保留一般上市/上櫃標的
+          const map = new Map();
+          json.data.forEach(item => {
+            if (!map.has(item.stock_id) && item.stock_id.length <= 6) {
+              map.set(item.stock_id, {
+                id: item.stock_id,
+                name: item.stock_name,
+                type: item.type === "twse" ? "上市" : item.type === "tpex" ? "上櫃" : item.type
+              });
+            }
+          });
+          allStocks = Array.from(map.values());
+          document.getElementById("apiStatus").textContent = `已連線｜共載入 ${allStocks.length} 檔台股`;
+        } else {
+          throw new Error("API 回傳異常");
         }
-        return {
-          symbol: data.symbol || code,
-          bars: data.bars.map(b => ({
-            time: String(b.time || ''),
-            open: Number(b.open), high: Number(b.high), low: Number(b.low), close: Number(b.close),
-            volume: Number(b.volume || 0)
-          })).filter(b => Number.isFinite(b.close))
-        };
-      } finally {
-        clearTimeout(tid);
+      } catch (err) {
+        document.getElementById("apiStatus").textContent = "台股清單載入失敗（請確認網路或稍後再試）";
+        console.error(err);
       }
     }
-    function buildTimeLabel(index) {
-      const total = 9 * 60 + index * 3;
-      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+
+    // 2. 搜尋自動補全
+    const stockInput = document.getElementById("stockInput");
+    const suggestionsDiv = document.getElementById("suggestions");
+
+    stockInput.addEventListener("input", () => {
+      const q = stockInput.value.trim().toLowerCase();
+      if (!q) { suggestionsDiv.style.display = "none"; return; }
+      const matches = allStocks.filter(s => s.id.includes(q) || s.name.toLowerCase().includes(q)).slice(0, 12);
+      if (matches.length === 0) { suggestionsDiv.style.display = "none"; return; }
+      suggestionsDiv.innerHTML = matches.map(s => `
+        <div class="suggestion-item" onclick="selectStock('${s.id}', '${s.name}')">
+          <span><strong>${s.id}</strong> ${s.name}</span>
+          <span style="color:#94a3b8; font-size:0.8rem;">${s.type}</span>
+        </div>
+      `).join("");
+      suggestionsDiv.style.display = "block";
+    });
+
+    function selectStock(id, name) {
+      stockInput.value = `${id} ${name}`;
+      suggestionsDiv.style.display = "none";
+      loadStockData(id);
     }
-    function createPresetBars(code) {
-      if (code === '1303') {
-        const raw = [
-          [38.50,38.65,38.40,38.55,620],[38.55,38.70,38.45,38.60,580],[38.60,38.65,38.35,38.45,510],[38.45,38.60,38.35,38.55,490],
-          [38.55,38.80,38.50,38.75,760],[38.75,38.95,38.70,38.90,820],[38.90,39.05,38.80,39.00,910],[39.00,39.15,38.90,39.10,640],
-          [39.10,39.25,39.00,39.20,690],[39.20,39.35,39.10,39.30,1120],[39.30,39.40,39.15,39.25,710],[39.25,39.35,39.10,39.15,600],
-          [39.15,39.30,39.05,39.20,580],[39.20,39.40,39.15,39.35,840],[39.35,39.50,39.25,39.45,920],[39.45,39.55,39.30,39.40,720],
-          [39.40,39.50,39.20,39.30,650],[39.30,39.45,39.20,39.35,610],[39.35,39.45,39.25,39.30,570],[39.30,39.50,39.25,39.45,780],
-          [39.45,39.60,39.40,39.55,830],[39.55,39.70,39.45,39.65,920],[39.65,39.80,39.55,39.75,1050],[39.75,39.95,39.70,39.90,1280],
-          [39.90,40.15,39.85,40.10,1520],[40.10,40.40,40.05,40.35,1890],[40.35,40.50,40.20,40.45,1650],[40.45,40.55,40.25,40.30,1100],
-          [40.30,40.35,40.05,40.10,960],[40.10,40.15,39.85,39.90,1080],[39.90,39.95,39.65,39.70,1190],[39.70,39.75,39.45,39.50,1250],
-          [39.50,39.55,39.20,39.25,1340],[39.25,39.35,39.05,39.10,1020],[39.10,39.25,38.95,39.05,890],[39.05,39.30,39.00,39.25,1180],
-          [39.25,39.50,39.20,39.45,1390],[39.45,39.75,39.40,39.70,1680],[39.70,39.95,39.65,39.90,1820],[39.90,40.10,39.80,40.00,1510]
-        ];
-        return raw.map((d, i) => ({ time: buildTimeLabel(i), open: d[0], high: d[1], low: d[2], close: d[3], volume: d[4] }));
+
+    // 3. 抓取詳細數據（近 60 日資料以計算 5/10/20MA 與 MACD）
+    async function loadStockData(forcedId = null) {
+      const raw = forcedId || stockInput.value.trim().split(" ")[0];
+      if (!raw) return;
+      const stockInfo = allStocks.find(s => s.id === raw || s.name === raw);
+      const stockId = stockInfo ? stockInfo.id : raw;
+      const stockName = stockInfo ? stockInfo.name : stockId;
+
+      document.getElementById("stockMeta").textContent = `正在抓取 ${stockId} ${stockName} 數據...`;
+
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - 100);
+      const startStr = start.toISOString().split("T")[0];
+
+      try {
+        const url = `${FINMIND_API}?dataset=TaiwanStockPrice&data_id=${stockId}&start_date=${startStr}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.status !== 200 || !json.data || json.data.length === 0) {
+          alert(`找不到 ${stockId} 的交易資料，請確認代號是否正確。`);
+          return;
+        }
+        currentStock = { id: stockId, name: stockName, type: stockInfo ? stockInfo.type : "" };
+        renderAnalysis(json.data);
+      } catch (err) {
+        alert("抓取股價失敗，可能受限於 API 流量限制或網路問題。");
+        console.error(err);
       }
-      const base = code === '2330' ? 1050 : 210, step = code === '2330' ? 2.5 : 0.8, drift = code === '2330' ? 0.3 : -0.2;
-      const out = []; let p = base;
-      for (let i = 0; i < 40; i++) {
-        const w = Math.sin(i * 0.35) * step, open = p;
-        const close = +(open + drift * step + w * 0.6).toFixed(2);
-        const high = +(Math.max(open, close) + Math.abs(Math.cos(i)) * step * 0.7).toFixed(2);
-        const low = +(Math.min(open, close) - Math.abs(Math.sin(i)) * step * 0.7).toFixed(2);
-        out.push({ time: buildTimeLabel(i), open, high, low, close, volume: Math.round(700 + Math.abs(w) * 300) });
-        p = close;
+    }
+
+    // 4. 技術指標計算 (MA, EMA, MACD)
+    function calcMA(arr, period) {
+      return arr.map((_, i) => {
+        if (i < period - 1) return null;
+        const slice = arr.slice(i - period + 1, i + 1);
+        return slice.reduce((a, b) => a + b, 0) / period;
+      });
+    }
+
+    function calcEMA(arr, period) {
+      const k = 2 / (period + 1);
+      const ema = [arr[0]];
+      for (let i = 1; i < arr.length; i++) {
+        ema.push(arr[i] * k + ema[i - 1] * (1 - k));
       }
-      return out;
+      return ema;
     }
-    function calcSMA(arr, period, endIdx) {
-      if (endIdx + 1 < period) return null;
-      let sum = 0;
-      for (let i = endIdx - period + 1; i <= endIdx; i++) sum += arr[i];
-      return sum / period;
-    }
-    function calcEMA(values, period) {
-      const k = 2 / (period + 1), out = [];
-      let prev = values[0];
-      for (let i = 0; i < values.length; i++) { prev = i === 0 ? values[i] : values[i] * k + prev * (1 - k); out.push(prev); }
-      return out;
-    }
-    function computeIndicators(bars) {
-      const closes = bars.map(b => b.close), vols = bars.map(b => b.volume);
-      const dif = calcEMA(closes, 12).map((v, i) => v - calcEMA(closes, 26)[i]);
+
+    function renderAnalysis(rows) {
+      const closes = rows.map(r => r.close);
+      const vols = rows.map(r => Math.round(r.Trading_Volume / 1000)); // 轉成「張」
+      const dates = rows.map(r => r.date);
+
+      const ma5 = calcMA(closes, 5);
+      const ma10 = calcMA(closes, 10);
+      const ma20 = calcMA(closes, 20);
+      const vol5 = calcMA(vols, 5);
+
+      const ema12 = calcEMA(closes, 12);
+      const ema26 = calcEMA(closes, 26);
+      const dif = ema12.map((v, i) => v - ema26[i]);
       const dea = calcEMA(dif, 9);
-      const osc = dif.map((v, i) => (v - dea[i]) * 2);
-      return bars.map((b, i) => ({ ...b, ma5: calcSMA(closes, 5, i), ma10: calcSMA(closes, 10, i
+      const macdHist = dif.map((v, i) => v - dea[i]);
+
+      const idx = rows.length - 1;
+      const last = rows[idx];
+      const prev = rows[idx - 1] || last;
+      const spreadPct = ((last.spread / (last.close - last.spread)) * 100).toFixed(2);
+
+      // 顯示基本數據
+      document.getElementById("dataCard").style.display = "block";
+      document.getElementById("stockTitle").textContent = `${currentStock.id} ${currentStock.name}`;
+      document.getElementById("stockMeta").textContent = `${currentStock.type}｜共取得 ${rows.length} 根 K 棒`;
+      document.getElementById("dataDate").textContent = `最新資料日期：${last.date}`;
+
+      const closeEl = document.getElementById("valClose");
+      closeEl.textContent = last.close.toFixed(2);
+      closeEl.style.color = last.spread > 0 ? "var(--up)" : last.spread < 0 ? "var(--down)" : "var(--text)";
+
+      const spreadEl = document.getElementById("valSpread");
+      spreadEl.textContent = `${last.spread > 0 ? "+" : ""}${last.spread.toFixed(2)} (${spreadPct}%)`;
+      spreadEl.style.color = closeEl.style.color;
+
+      document.getElementById("valVol").textContent = vols[idx].toLocaleString();
+      document.getElementById("valOHL").textContent = `${last.open} / ${last.max} / ${last.min}`;
+
+      const isWarmup = rows.length < 20 || ma20[idx] === null;
+      document.getElementById("valMAs").textContent = isWarmup
+        ? "暖機中 (<20根)"
+        : `${ma5[idx].toFixed(1)} / ${ma10[idx].toFixed(1)} / ${ma20[idx].toFixed(1)}`;
+
+      // 格雷 4 項評分 (以做多視角示範，空方反向)
+      let score = 0;
+      let reasons = [];
+      if (!isWarmup) {
+        if (last.close > ma5[idx] && last.close > ma10[idx] && last.close > ma20[idx]) { score++; reasons.push("價格站上 5/10/20MA"); }
+        if (ma5[idx] > ma5[idx - 1] && ma10[idx] > ma10[idx - 1]) { score++; reasons.push("短均線向上翻揚"); }
+        if (macdHist[idx] > macdHist[idx - 1]) { score++; reasons.push("MACD 動能增強"); }
+        if (vols[idx] > (vol5[idx] || 0)) { score++; reasons.push("量能高於 5 日均量"); }
+      }
+
+      const tier = isWarmup ? "暖機中" : score === 4 ? "4/4 強勢" : score === 3 ? "3/4 偏強" : "2/4 以下 觀望";
+      document.getElementById("valScore").textContent = tier;
+      document.getElementById("signalText").textContent = isWarmup
+        ? "資料不足 20 根，處於均線暖機階段，暫不給出方向建議。"
+        : `${tier}。符合條件：${reasons.length ? reasons.join("、") : "無明顯多方訊號"}。`;
+
+      // 儲存最新數值供持倉停損計算使用
+      latestMetrics = {
+        close: last.close,
+        recentLow: Math.min(...rows.slice(-3).map(r => r.min)),
+        recentHigh: Math.max(...rows.slice(-3).map(r => r.max))
+      };
+
+      drawChart(dates.slice(-30), closes.slice(-30), ma5.slice(-30), ma10.slice(-30), ma20.slice(-30));
+    }
+
+    // 5. 雙邊持倉鎖定與結構防禦停損 (預設 0.3% 緩衝)
+    function togglePosition(side) {
+      if (!latestMetrics) return;
+      const btnLong = document.getElementById("btnLong");
+      const btnShort = document.getElementById("btnShort");
+      const posStatus = document.getElementById("posStatus");
+      const buf = parseFloat(document.getElementById("bufferPct").value || 0.3) / 100;
+
+      // 第二次點擊同方向 -> 結算平倉
+      if (position && position.side === side) {
+        const diff = side === "LONG" ? latestMetrics.close - position.entry : position.entry - latestMetrics.close;
+        const pct = ((diff / position.entry) * 100).toFixed(2);
+        posStatus.innerHTML = `已結算平倉（${side === "LONG" ? "做多" : "做空"}）：進場 <strong>${position.entry}</strong> → 出場 <strong>${latestMetrics.close}</strong>，價差 <strong>${diff.toFixed(2)} (${pct}%)</strong>`;
+        position = null;
+        btnLong.disabled = false;
+        btnShort.disabled = false;
+        btnLong.textContent = "已買入做多";
+        btnShort.textContent = "已買入做空";
+        return;
+      }
+
+      // 進場鎖定另一邊
+      if (side === "LONG") {
+        const hardStop = (latestMetrics.recentLow * (1 - buf)).toFixed(2);
+        position = { side: "LONG", entry: latestMetrics.close, stop: hardStop };
+        btnShort.disabled = true;
+        btnLong.textContent = "再次點擊平倉 (做多中)";
+        posStatus.innerHTML = `已鎖定 <strong>做多</strong>｜進場參考：<strong>${position.entry}</strong>｜單一硬停損 (近3根低點 - ${buf*100}%)：<strong>${hardStop}</strong>`;
+      } else {
+        const hardStop = (latestMetrics.recentHigh * (1 + buf)).toFixed(2);
+        position = { side: "SHORT", entry: latestMetrics.close, stop: hardStop };
+        btnLong.disabled = true;
+        btnShort.textContent = "再次點擊平倉 (做空中)";
+        posStatus.innerHTML = `已鎖定 <strong>做空</strong>｜進場參考：<strong>${position.entry}</strong>｜單一硬停損 (近3根高點 + ${buf*100}%)：<strong>${hardStop}</strong>`;
+      }
+    }
+
+    // 6. 繪製簡易收盤與均線圖
+    function drawChart(labels, closeData, ma5Data, ma10Data, ma20Data) {
+      const ctx = document.getElementById("priceChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "收盤價", data: closeData, borderColor: "#f1f5f9", borderWidth: 2, tension: 0.1, pointRadius: 2 },
+            { label: "5MA", data: ma5Data, borderColor: "#38bdf8", borderWidth: 1.5, pointRadius: 0 },
+            { label: "10MA", data: ma10Data, borderColor: "#f59e0b", borderWidth: 1.5, pointRadius: 0 },
+            { label: "20MA", data: ma20Data, borderColor: "#a855f7", borderWidth: 1.5, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+          }
+        }
+      });
+    }
+
+    initStockList();
+  </script>
+</body>
+</html>
