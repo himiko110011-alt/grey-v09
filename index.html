@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>當沖小幫手「格雷」 V0.9 - 深海石板護眼版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #1A2029;
+      --bg-card: #222A35;
+      --bg-subtle: #28313E;
+      --border-soft: #313B4A;
+      --text-main: #DCE2EA;
+      --text-sub: #8E9AAB;
+      --sage: #62A388;
+      --sage-solid: #4B856D;
+      --sage-soft: rgba(98, 163, 136, 0.16);
+      --terra: #C96A63;
+      --terra-solid: #B5544E;
+      --terra-soft: rgba(201, 106, 99, 0.16);
+      --amber: #D4A359;
+      --amber-soft: rgba(212, 163, 89, 0.16);
+      --slate-blue: #6A90B8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      margin: 0;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .paper-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+    }
+    .diamond-hitbox {
+      min-width: 34px;
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: background-color 0.15s ease;
+    }
+    .diamond-hitbox:hover {
+      background-color: rgba(220, 226, 234, 0.12);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen py-4 px-3 sm:px-5">
+  <!-- 主容器：單欄由上到下，嚴格依照 Excalidraw 草圖動線 -->
+  <div class="max-w-3xl mx-auto flex flex-col gap-3">
+
+    <!-- 1. 頂列：格雷 | 搜尋列 | 搜尋按鈕 | 測試 / 匯入 -->
+    <header class="paper-card p-3 flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2 pr-1">
+        <span class="text-lg font-bold tracking-tight" style="color: var(--text-main);">格雷</span>
+        <span class="text-[11px] font-mono-num px-1.5 py-0.5 rounded" style="background: var(--bg-subtle); color: var(--text-sub);">V0.9</span>
+      </div>
+
+      <div class="flex-1 min-w-[160px] flex items-center gap-2">
+        <input
+          id="symbolInput"
+          type="text"
+          value="1303 南亞"
+          list="presetSymbols"
+          placeholder="輸入股號或名稱（例如 1303）"
+          class="w-full px-3 py-2 text-sm rounded-lg outline-none transition"
+          style="background: var(--bg-page); border: 1px solid var(--border-soft); color: var(--text-main);"
+        />
+        <datalist id="presetSymbols">
+          <option value="1303 南亞"></option>
+          <option value="2330 台積電"></option>
+          <option value="2603 長榮"></option>
+        </datalist>
+        <button
+          id="searchBtn"
+          type="button"
+          class="px-4 py-2 text-sm font-medium rounded-lg shrink-0 transition hover:opacity-90"
+          style="background: var(--slate-blue); color: #F5F7FA;"
+        >
+          搜尋
+        </button>
+      </div>
+
+      <!-- 極小低調的 測試 / 匯入 切換鈕 -->
+      <button
+        id="toggleDrawerBtn"
+        type="button"
+        class="px-2.5 py-2 text-xs rounded-lg shrink-0 transition hover:opacity-90"
+        style="background: var(--bg-subtle); color: var(--text-sub); border: 1px solid var(--border-soft);"
+      >
+        測試 / 匯入
+      </button>
+    </header>
+
+    <!-- 可收合抽屜：模擬回放控制列與 CSV 匯入 -->
+    <section id="toolsDrawer" class="hidden paper-card p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="playPauseBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition hover:opacity-90" style="background: var(--sage-solid); color: #F5F7FA;">播放</button>
+          <button id="stepBackBtn" type="button" class="px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-subtle); color: var(--text-main);">上一根</button>
+          <button id="stepBtn" type="button" class="px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-subtle); color: var(--text-main);">單步</button>
+          <button id="resetBtn" type="button" class="px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-subtle); color: var(--text-main);">重置</button>
+          <button id="jumpStopDemoBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition hover:opacity-90" style="background: var(--terra-soft); color: #E2908A; border: 1px solid rgba(201,106,99,0.4);">跳至硬停損示範</button>
+        </div>
+
+        <label for="csvFileInput" class="cursor-pointer px-3 py-1.5 text-xs rounded-lg transition hover:opacity-90" style="background: var(--bg-page); border: 1px solid var(--border-soft); color: var(--text-main);">
+          匯入 CSV
+        </label>
+        <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+      </div>
+
+      <div class="flex items-center gap-2 text-xs" style="color: var(--text-sub);">
+        <span class="shrink-0 font-mono-num" id="barCounterText">10 / 40</span>
+        <input id="progressSlider" type="range" min="1" max="40" value="10" class="w-full accent-[#6A90B8] cursor-pointer" />
+        <span class="shrink-0 font-mono-num" id="curTimeBadge">--:--</span>
+      </div>
+    </section>
+
+    <!-- 2. 方向列：做多 ◆ | 做空 ◆ -->
+    <section class="grid grid-cols-2 gap-3">
+      <div
+        id="modeLongBtn"
+        role="button"
+        tabindex="0"
+        class="paper-card px-3 py-2 flex items-center justify-between cursor-pointer select-none transition"
+      >
+        <span class="flex items-center gap-2 font-bold text-base pl-1">
+          <span>做多</span>
+        </span>
+        <button
+          id="longSettingsBtn"
+          type="button"
+          title="做多細項設定"
+          aria-label="做多細項設定"
+          class="diamond-hitbox text-base"
+          style="color: var(--text-sub);"
+        >◆</button>
+      </div>
+
+      <div
+        id="modeShortBtn"
+        role="button"
+        tabindex="0"
+        class="paper-card px-3 py-2 flex items-center justify-between cursor-pointer select-none transition"
+      >
+        <span class="flex items-center gap-2 font-bold text-base pl-1">
+          <span>做空</span>
+        </span>
+        <button
+          id="shortSettingsBtn"
+          type="button"
+          title="做空細項設定"
+          aria-label="做空細項設定"
+          class="diamond-hitbox text-base"
+          style="color: var(--text-sub);"
+        >◆</button>
+      </div>
+    </section>
+
+    <!-- 3. 訊號卡：只顯示一個大結論 + 一行簡短原因 -->
+    <section id="signalCard" class="paper-card p-5 text-center transition">
+      <div id="signalConclusion" class="text-2xl sm:text-[26px] font-bold tracking-tight">
+        目前建議：觀望
+      </div>
+      <div id="signalReason" class="text-sm mt-1.5" style="color: var(--text-sub);">
+        均線暖機中，缺少 20MA
+      </div>
+    </section>
+
+    <!-- 4. 持倉操作列：已買入做多 | 已買入做空 -->
+    <section class="grid grid-cols-2 gap-3">
+      <button
+        id="posLongBtn"
+        type="button"
+        class="px-4 py-3.5 rounded-[12px] text-sm sm:text-base font-bold transition border"
+      >
+        已買入做多
+      </button>
+      <button
+        id="posShortBtn"
+        type="button"
+        class="px-4 py-3.5 rounded-[12px] text-sm sm:text-base font-bold transition border"
+      >
+        已買入做空
+      </button>
+    </section>
+
+    <!-- 5. 出場 / 硬停損提醒框 -->
+    <section id="positionAlertBox" class="paper-card px-4 py-3.5 text-center transition">
+      <div id="posNumbersLine" class="text-sm sm:text-base font-mono-num font-semibold">
+        目前空手，等待進場訊號
+      </div>
+      <div id="posDirectiveLine" class="text-xs sm:text-sm mt-1" style="color: var(--text-sub);">
+        依上方建議與紀律操作
+      </div>
+    </section>
+
+    <!-- 6. 底部主區：即時 3 分 K 圖顯示 -->
+    <section class="paper-card p-3 flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 text-xs" style="border-bottom: 1px solid var(--border-soft); color: var(--text-sub);">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span id="chartTitle" class="font-bold" style="color: var(--text-main);">1303 南亞・3分K</span>
+          <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#D4A359;"></span>5均線</span>
+          <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#6A90B8;"></span>10均線</span>
+          <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#9A86B5;"></span>20均線</span>
+        </div>
+        <div id="ohlcText" class="font-mono-num text-[11px]">
+          開:-- 高:-- 低:-- 收:--
+        </div>
+      </div>
+      <div id="chartContainer" class="relative w-full h-[320px] sm:h-[380px]">
+        <canvas id="klineCanvas"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <!-- 專屬細項設定視窗（由 ◆ 開啟） -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(15,19,25,0.68); backdrop-filter: blur(2px);">
+    <div class="paper-card w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--border-soft);">
+        <h3 id="settingsModalTitle" class="font-bold text-base">做多細項設定</h3>
+        <button id="closeSettingsBtn" type="button" class="text-xl leading-none px-1" style="color: var(--text-sub);">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <span>啟用均線暖機降階（5～19 根）</span>
+          <input id="optWarmup" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" />
+        </label>
+
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <span>啟用放量加分（非硬性卡關）</span>
+          <input id="optVolumeBonus" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" />
+        </label>
+
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <span>啟用近區間高低點防守</span>
+          <input id="optRangeDefense" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" />
+        </label>
+
+        <div class="pt-1">
+          <div class="flex items-center justify-between text-xs mb-1" style="color: var(--text-sub);">
+            <span>防守區間根數</span>
+            <span id="optRangeNLabel" class="font-mono-num font-semibold" style="color: var(--text-main);">5 根</span>
+          </div>
+          <input id="optRangeN" type="range" min="3" max="10" step="1" class="w-full accent-[#6A90B8]" />
+        </div>
+
+        <div class="pt-1">
+          <div class="flex items-center justify-between text-xs mb-1" style="color: var(--text-sub);">
+            <span>硬停損緩衝比例</span>
+            <span id="optBufferLabel" class="font-mono-num font-semibold" style="color: var(--terra);">0.3%</span>
+          </div>
+          <input id="optBufferPct" type="range" min="0" max="1" step="0.1" class="w-full accent-[#C96A63]" />
+        </div>
+
+        <label class="flex items-center justify-between gap-3 cursor-pointer pt-1">
+          <span>啟用尾盤防呆提醒（12:30 後）</span>
+          <input id="optLateAlert" type="checkbox" class="w-4 h-4 accent-[#6A90B8]" />
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2" style="border-top: 1px solid var(--border-soft);">
+        <button id="saveSettingsBtn" type="button" class="px-4 py-2 text-sm font-medium rounded-lg" style="background: var(--sage-solid); color: #F5F7FA;">
+          套用設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示列 -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg text-xs font-medium" style="background: #2E3947; color: var(--text-main); border: 1px solid var(--border-soft);"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 狀態與新手推薦預設值
+    // =========================================================================
+    function defaultStrategyConfig() {
+      return {
+        useWarmup: true,
+        useVolumeBonus: true,
+        useRangeDefense: true,
+        rangeN: 5,
+        bufferPct: 0.3,
+        useLateAlert: true
+      };
+    }
+
+    const state = {
+      symbol: '1303 南亞',
+      mode: 'long', // 'long' | 'short'
+      bars: [],
+      cursor: 10,
+      isPlaying: false,
+      timerId: null,
+      editingSide: 'long',
+      configs: {
+        long: defaultStrategyConfig(),
+        short: defaultStrategyConfig()
+      },
+      position: null
+    };
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._t);
+      box._t = setTimeout(() => box.classList.add('hidden'), 2200);
+    }
+
+    // =========================================================================
+    // 2. 內建 3 分 K 模擬資料（1303 南亞 40 根）
+    // =========================================================================
+    function buildTimeLabel(index) {
+      const total = 9 * 60 + index * 3;
+      const h = String(Math.floor(total / 60)).padStart(2, '0');
+      const m = String(total % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function createPresetBars(code) {
+      if (code === '1303') {
+        const raw = [
+          // 0~3: 不足 5 根
+          [38.50, 38.65, 38.40, 38.55, 620],
+          [38.55, 38.70, 38.45, 38.60, 580],
+          [38.60, 38.65, 38.35, 38.45, 510],
+          [38.45, 38.60, 38.35, 38.55, 490],
+          // 4~18: 暖機中 (5~19 根)
+          [38.55, 38.80, 38.50, 38.75, 760],
+          [38.75, 38.95, 38.70, 38.90, 820],
+          [38.90, 39.05, 38.80, 39.00, 910],
+          [39.00, 39.15, 38.90, 39.10, 640],
+          [39.10, 39.25, 39.00, 39.20, 690],
+          [39.20, 39.35, 39.10, 39.30, 1120],
+          [39.30, 39.40, 39.15, 39.25, 710],
+          [39.25, 39.35, 39.10, 39.15, 600],
+          [39.15, 39.30, 39.05, 39.20, 580],
+          [39.20, 39.40, 39.15, 39.35, 840],
+          [39.35, 39.50, 39.25, 39.45, 920],
+          [39.45, 39.55, 39.30, 39.40, 720],
+          [39.40, 39.50, 39.20, 39.30, 650],
+          [39.30, 39.45, 39.20, 39.35, 610],
+          [39.35, 39.45, 39.25, 39.30, 570],
+          // 19~27: 滿 20 根，多頭放量突破 (4/4 標準進場)
+          [39.30, 39.50, 39.25, 39.45, 780],
+          [39.45, 39.60, 39.40, 39.55, 830],
+          [39.55, 39.70, 39.45, 39.65, 920],
+          [39.65, 39.80, 39.55, 39.75, 1050],
+          [39.75, 39.95, 39.70, 39.90, 1280],
+          [39.90, 40.15, 39.85, 40.10, 1520],
+          [40.10, 40.40, 40.05, 40.35, 1890], // 第 26 根：放量突破
+          [40.35, 40.50, 40.20, 40.45, 1650],
+          [40.45, 40.55, 40.25, 40.30, 1100],
+          // 28~34: 回測跌破硬停損
+          [40.30, 40.35, 40.05, 40.10, 960],
+          [40.10, 40.15, 39.85, 39.90, 1080],
+          [39.90, 39.95, 39.65, 39.70, 1190],
+          [39.70, 39.75, 39.45, 39.50, 1250],
+          [39.50, 39.55, 39.20, 39.25, 1340], // 第 33 根：明顯跌破緩衝停損
+          [39.25, 39.35, 39.05, 39.10, 1020],
+          [39.10, 39.25, 38.95, 39.05, 890],
+          // 35~39: 尾盤時段 (12:30+)
+          [39.05, 39.30, 39.00, 39.25, 1180],
+          [39.25, 39.50, 39.20, 39.45, 1390],
+          [39.45, 39.75, 39.40, 39.70, 1680],
+          [39.70, 39.95, 39.65, 39.90, 1820],
+          [39.90, 40.10, 39.80, 40.00, 1510]
+        ];
+        return raw.map((d, i) => {
+          const time = i < 35
+            ? buildTimeLabel(i)
+            : (() => {
+                const t = 12 * 60 + 30 + (i - 35) * 3;
+                return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+              })();
+          return { time, open: d[0], high: d[1], low: d[2], close: d[3], volume: d[4] };
+        });
+      }
+
+      const base = code === '2330' ? 1050 : 210;
+      const step = code === '2330' ? 2.5 : 0.8;
+      const drift = code === '2330' ? 0.3 : -0.2;
+      const out = [];
+      let p = base;
+      for (let i = 0; i < 40; i++) {
+        const w = Math.sin(i * 0.35) * step;
+        const open = p;
+        const close = +(open + drift * step + w * 0.6).toFixed(2);
+        const high = +(Math.max(open, close) + Math.abs(Math.cos(i)) * step * 0.7).toFixed(2);
+        const low = +(Math.min(open, close) - Math.abs(Math.sin(i)) * step * 0.7).toFixed(2);
+        const volume = Math.round(700 + Math.abs(w) * 300 + (i % 5 === 0 ? 400 : 0));
+        const time = i < 35
+          ? buildTimeLabel(i)
+          : (() => {
+              const t = 12 * 60 + 30 + (i - 35) * 3;
+              return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+            })();
+        out.push({ time, open, high, low, close, volume });
+        p = close;
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 3. 技術指標與訊號評估
+    // =========================================================================
+    function calcSMA(arr, period, endIdx) {
+      if (endIdx + 1 < period) return null;
+      let sum = 0;
+      for (let i = endIdx - period + 1; i <= endIdx; i++) sum += arr[i];
+      return sum / period;
+    }
+
+    function calcEMA(values, period) {
+      const k = 2 / (period + 1);
+      const out = [];
+      let prev = values[0];
+      for (let i = 0; i < values.length; i++) {
+        const v = i === 0 ? values[i] : values[i] * k + prev * (1 - k);
+        out.push(v);
+        prev = v;
+      }
+      return out;
+    }
+
+    function computeIndicators(bars) {
+      const closes = bars.map(b => b.close);
+      const vols = bars.map(b => b.volume);
+      const e12 = calcEMA(closes, 12);
+      const e26 = calcEMA(closes, 26);
+      const dif = e12.map((v, i) => v - e26[i]);
+      const dea = calcEMA(dif, 9);
+      const osc = dif.map((v, i) => (v - dea[i]) * 2);
+      return bars.map((b, i) => ({
+        ...b,
+        ma5: calcSMA(closes, 5, i),
+        ma10: calcSMA(closes, 10, i),
+        ma20: calcSMA(closes, 20, i),
+        volMa5: calcSMA(vols, 5, i),
+        osc: osc[i]
+      }));
+    }
+
+    function parseMinutes(timeStr) {
+      const m = String(timeStr || '').match(/(\d{1,2}):(\d{2})/);
+      return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 0;
+    }
+
+    function evaluateSignal(enriched, endCount) {
+      const idx = endCount - 1;
+      const cur = enriched[idx];
+      const prev = idx > 0 ? enriched[idx - 1] : null;
+      const isLong = state.mode === 'long';
+      const cfg = state.configs[state.mode];
+
+      const N = cfg.useRangeDefense ? cfg.rangeN : 3;
+      const slice = enriched.slice(Math.max(0, endCount - N), endCount);
+      const structHigh = Math.max(...slice.map(b => b.high));
+      const structLow = Math.min(...slice.map(b => b.low));
+
+      if (endCount < 5) {
+        return {
+          conclusion: '目前建議：觀望',
+          reason: `資料累積中（目前 ${endCount}/5 根），暫不計分`,
+          tone: 'neutral',
+          structHigh, structLow
+        };
+      }
+
+      const isWarmup = endCount < 20;
+      const slope5 = (cur.ma5 !== null && prev && prev.ma5 !== null) ? cur.ma5 - prev.ma5 : 0;
+
+      // 條件 1：均線排列
+      let maPass = false;
+      if (isWarmup) {
+        if (cfg.useWarmup && cur.ma5 !== null && cur.ma10 !== null) {
+          maPass = isLong
+            ? (cur.close >= cur.ma5 && cur.ma5 >= cur.ma10)
+            : (cur.close <= cur.ma5 && cur.ma5 <= cur.ma10);
+        }
+      } else {
+        maPass = isLong
+          ? (cur.close >= cur.ma5 && cur.ma5 >= cur.ma10 && cur.ma10 >= cur.ma20)
+          : (cur.close <= cur.ma5 && cur.ma5 <= cur.ma10 && cur.ma10 <= cur.ma20);
+      }
+
+      // 條件 2：斜率與方向
+      const slopePass = isLong
+        ? (slope5 > 0 && cur.close >= cur.ma5)
+        : (slope5 < 0 && cur.close <= cur.ma5);
+
+      // 條件 3：動能
+      const momPass = isLong ? cur.osc > 0 : cur.osc < 0;
+
+      // 條件 4：放量加分（非硬性卡關）
+      const volExpanded = cur.volMa5 !== null && cur.volume > cur.volMa5;
+      const volPass = cfg.useVolumeBonus ? volExpanded : false;
+
+      const score = [maPass, slopePass, momPass, volPass].filter(Boolean).length;
+      const isLate = cfg.useLateAlert && parseMinutes(cur.time) >= 12 * 60 + 30;
+      const lateNote = isLate ? '，已近尾盤請留意平倉' : '';
+
+      if (score === 4) {
+        return {
+          conclusion: '4/4 標準進場',
+          reason: isWarmup
+            ? `暖機中暫用 5/10 均線，放量突破符合${isLong ? '做多' : '做空'}條件${lateNote}`
+            : `放量突破，符合${isLong ? '做多' : '做空'}條件${lateNote}`,
+          tone: isLong ? 'terra' : 'sage',
+          structHigh, structLow
+        };
+      }
+      if (score === 3) {
+        const missing = !volPass && cfg.useVolumeBonus
+          ? '尚未放量'
+          : !momPass ? '動能尚未配合' : '均線排列未完全對齊';
+        return {
+          conclusion: '3/4 試單 / 觀察',
+          reason: `${isWarmup ? '暖機中（缺 20MA），' : ''}${missing}${lateNote}`,
+          tone: 'amber',
+          structHigh, structLow
+        };
+      }
+      return {
+        conclusion: '目前建議：觀望',
+        reason: isWarmup
+          ? `均線暖機中，缺少 20MA${lateNote}`
+          : `條件僅達成 ${score}/4，等待方向明朗${lateNote}`,
+        tone: 'neutral',
+        structHigh, structLow
+      };
+    }
+
+    // =========================================================================
+    // 4. 持倉與硬停損計算
+    // =========================================================================
+    function calcHardStop(side, structLow, structHigh, bufferPct) {
+      return side === 'long'
+        ? +(structLow * (1 - bufferPct / 100)).toFixed(2)
+        : +(structHigh * (1 + bufferPct / 100)).toFixed(2);
+    }
+
+    function togglePosition(side) {
+      const enriched = computeIndicators(state.bars);
+      const cur = enriched[state.cursor - 1];
+      if (!cur) return;
+
+      // 再按一次相同按鈕 → 平倉結束
+      if (state.position && state.position.side === side) {
+        const p = state.position;
+        const pnl = side === 'long'
+          ? ((cur.close - p.entryPrice) / p.entryPrice) * 100
+          : ((p.entryPrice - cur.close) / p.entryPrice) * 100;
+        state.position = null;
+        renderAll();
+        showToast(`已平倉（${side === 'long' ? '做多' : '做空'}），結算 ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%`);
+        return;
+      }
+
+      if (state.position && state.position.side !== side) return;
+
+      const cfg = state.configs[side];
+      const N = cfg.useRangeDefense ? cfg.rangeN : 3;
+      const slice = enriched.slice(Math.max(0, state.cursor - N), state.cursor);
+      const structHigh = Math.max(...slice.map(b => b.high));
+      const structLow = Math.min(...slice.map(b => b.low));
+      const hardStopPrice = calcHardStop(side, structLow, structHigh, cfg.bufferPct);
+
+      state.position = {
+        side,
+        entryPrice: cur.close,
+        entryTime: cur.time,
+        structLow,
+        structHigh,
+        hardStopPrice,
+        maxFavorablePct: 0
+      };
+      renderAll();
+      showToast(`已買入${side === 'long' ? '做多' : '做空'} @ ${cur.close.toFixed(2)}`);
+    }
+
+    // =========================================================================
+    // 5. Canvas 繪圖：深海石板 3 分 K 圖 + 5/10/20MA + 成交量 + 進場/硬停損線
+    // =========================================================================
+    function drawChart(enriched, endCount) {
+      const canvas = document.getElementById('klineCanvas');
+      const container = document.getElementById('chartContainer');
+      if (!canvas || !container) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 深海石板圖表底色
+      ctx.fillStyle = '#222A35';
+      ctx.fillRect(0, 0, w, h);
+
+      const visible = enriched.slice(0, endCount);
+      if (!visible.length) return;
+
+      const padL = 8, padR = 56, padT = 14, padB = 22;
+      const plotW = w - padL - padR;
+      const totalH = h - padT - padB;
+      const kH = totalH * 0.72;
+      const volTop = padT + kH + totalH * 0.04;
+      const volH = totalH * 0.24;
+
+      let minP = Infinity;
+      let maxP = -Infinity;
+      visible.forEach(b => {
+        if (b.low < minP) minP = b.low;
+        if (b.high > maxP) maxP = b.high;
+      });
+      if (state.position) {
+        minP = Math.min(minP, state.position.hardStopPrice, state.position.entryPrice);
+        maxP = Math.max(maxP, state.position.hardStopPrice, state.position.entryPrice);
+      }
+      const pPad = (maxP - minP || 1) * 0.1;
+      minP -= pPad;
+      maxP += pPad;
+      const yOf = p => padT + (1 - (p - minP) / (maxP - minP)) * kH;
+
+      // 水平格線與價格標籤
+      ctx.strokeStyle = '#2C3542';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#8E9AAB';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (kH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        const price = maxP - (maxP - minP) * (i / 4);
+        ctx.fillText(price.toFixed(2), w - padR + 5, y + 3);
+      }
+
+      // 分隔線
+      ctx.strokeStyle = '#313B4A';
+      ctx.beginPath();
+      ctx.moveTo(padL, volTop - 4);
+      ctx.lineTo(w - padR, volTop - 4);
+      ctx.stroke();
+
+      const maxSlots = Math.max(visible.length, 24);
+      const stepX = plotW / maxSlots;
+      const barW = Math.max(3, stepX * 0.62);
+
+      // K 棒（柔和磚紅漲、柔和鼠尾草綠跌）
+      visible.forEach((b, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const isUp = b.close >= b.open;
+        const color = isUp ? '#C96A63' : '#62A388';
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1.2;
+
+        // 上下影線
+        ctx.beginPath();
+        ctx.moveTo(cx, yOf(b.high));
+        ctx.lineTo(cx, yOf(b.low));
+        ctx.stroke();
+
+        // K 棒實體
+        const yO = yOf(b.open);
+        const yC = yOf(b.close);
+        const rectY = Math.min(yO, yC);
+        const rectH = Math.max(1.5, Math.abs(yC - yO));
+        ctx.fillRect(cx - barW / 2, rectY, barW, rectH);
+      });
+
+      // 繪製 5 / 10 / 20 均線
+      function drawMA(key, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        let started = false;
+        visible.forEach((b, i) => {
+          const v = b[key];
+          if (v === null || v === undefined) return;
+          const cx = padL + i * stepX + stepX / 2;
+          const y = yOf(v);
+          if (!started) {
+            ctx.moveTo(cx, y);
+            started = true;
+          } else {
+            ctx.lineTo(cx, y);
+          }
+        });
+        ctx.stroke();
+      }
+      drawMA('ma5', '#D4A359');
+      drawMA('ma10', '#6A90B8');
+      drawMA('ma20', '#9A86B5');
+
+      // 持倉時繪製：進場價虛線 + 紅色硬停損觸發線
+      if (state.position) {
+        const entryY = yOf(state.position.entryPrice);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#8E9AAB';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(padL, entryY);
+        ctx.lineTo(w - padR, entryY);
+        ctx.stroke();
+        ctx.fillStyle = '#DCE2EA';
+        ctx.fillText(`進場 ${state.position.entryPrice.toFixed(2)}`, padL + 4, entryY - 4);
+        ctx.restore();
+
+        const stopY = yOf(state.position.hardStopPrice);
+        ctx.save();
+        ctx.setLineDash([6, 3]);
+        ctx.strokeStyle = '#C96A63';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(padL, stopY);
+        ctx.lineTo(w - padR, stopY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#B5544E';
+        ctx.fillRect(w - padR - 88, stopY - 15, 86, 14);
+        ctx.fillStyle = '#F5F7FA';
+        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.fillText(`硬停損 ${state.position.hardStopPrice.toFixed(2)}`, w - padR - 84, stopY - 4);
+        ctx.restore();
+      }
+
+      // 成交量柱狀圖
+      const maxVol = Math.max(...visible.map(b => b.volume), 1);
+      visible.forEach((b, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const vh = (b.volume / maxVol) * (volH - 6);
+        ctx.fillStyle = b.close >= b.open ? 'rgba(201,106,99,0.52)' : 'rgba(98,163,136,0.52)';
+        ctx.fillRect(cx - barW / 2, volTop + volH - vh, barW, vh);
+      });
+
+      // 時間軸
+      const every = Math.max(1, Math.ceil(visible.length / 6));
+      ctx.fillStyle = '#8E9AAB';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      visible.forEach((b, i) => {
+        if (i % every === 0 || i === visible.length - 1) {
+          const cx = padL + i * stepX + stepX / 2;
+          ctx.fillText(b.time, Math.min(cx - 14, w - padR - 30), h - 6);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. UI 渲染
+    // =========================================================================
+    function renderAll() {
+      if (!state.bars.length) return;
+      const enriched = computeIndicators(state.bars);
+      state.cursor = Math.max(1, Math.min(state.cursor, enriched.length));
+      const cur = enriched[state.cursor - 1];
+      const sig = evaluateSignal(enriched, state.cursor);
+
+      // 方向按鈕樣式
+      const longModeEl = document.getElementById('modeLongBtn');
+      const shortModeEl = document.getElementById('modeShortBtn');
+      if (state.mode === 'long') {
+        longModeEl.style.background = '#28313E';
+        longModeEl.style.borderColor = '#6A90B8';
+        longModeEl.style.color = '#DCE2EA';
+        shortModeEl.style.background = '#222A35';
+        shortModeEl.style.borderColor = '#313B4A';
+        shortModeEl.style.color = '#8E9AAB';
+      } else {
+        shortModeEl.style.background = '#28313E';
+        shortModeEl.style.borderColor = '#6A90B8';
+        shortModeEl.style.color = '#DCE2EA';
+        longModeEl.style.background = '#222A35';
+        longModeEl.style.borderColor = '#313B4A';
+        longModeEl.style.color = '#8E9AAB';
+      }
+
+      // 訊號卡
+      const card = document.getElementById('signalCard');
+      const concl = document.getElementById('signalConclusion');
+      const reason = document.getElementById('signalReason');
+      concl.textContent = sig.conclusion;
+      reason.textContent = sig.reason;
+      if (sig.tone === 'terra') {
+        card.style.background = 'rgba(201, 106, 99, 0.16)';
+        card.style.borderColor = 'rgba(201, 106, 99, 0.45)';
+        concl.style.color = '#E2908A';
+        reason.style.color = '#DCE2EA';
+      } else if (sig.tone === 'sage') {
+        card.style.background = 'rgba(98, 163, 136, 0.16)';
+        card.style.borderColor = 'rgba(98, 163, 136, 0.45)';
+        concl.style.color = '#85C4A9';
+        reason.style.color = '#DCE2EA';
+      } else if (sig.tone === 'amber') {
+        card.style.background = 'rgba(212, 163, 89, 0.16)';
+        card.style.borderColor = 'rgba(212, 163, 89, 0.45)';
+        concl.style.color = '#E5BE7F';
+        reason.style.color = '#DCE2EA';
+      } else {
+        card.style.background = '#222A35';
+        card.style.borderColor = '#313B4A';
+        concl.style.color = '#DCE2EA';
+        reason.style.color = '#8E9AAB';
+      }
+
+      // 持倉按鈕與出場 / 硬停損提醒框
+      const pLongBtn = document.getElementById('posLongBtn');
+      const pShortBtn = document.getElementById('posShortBtn');
+      const alertBox = document.getElementById('positionAlertBox');
+      const numLine = document.getElementById('posNumbersLine');
+      const dirLine = document.getElementById('posDirectiveLine');
+
+      if (!state.position) {
+        pLongBtn.disabled = false;
+        pShortBtn.disabled = false;
+        pLongBtn.textContent = '已買入做多';
+        pShortBtn.textContent = '已買入做空';
+        pLongBtn.style.cssText = 'background:rgba(98,163,136,0.16);border-color:rgba(98,163,136,0.45);color:#85C4A9;cursor:pointer;opacity:1;';
+        pShortBtn.style.cssText = 'background:rgba(98,163,136,0.16);border-color:rgba(98,163,136,0.45);color:#85C4A9;cursor:pointer;opacity:1;';
+
+        alertBox.style.background = '#222A35';
+        alertBox.style.borderColor = '#313B4A';
+        numLine.style.color = '#DCE2EA';
+        numLine.textContent = '目前空手，等待進場訊號';
+        dirLine.style.color = '#8E9AAB';
+        dirLine.textContent = '依上方建議與紀律操作';
+      } else {
+        const p = state.position;
+        const isLong = p.side === 'long';
+        const cfg = state.configs[p.side];
+        p.hardStopPrice = calcHardStop(p.side, p.structLow, p.structHigh, cfg.bufferPct);
+
+        if (isLong) {
+          pLongBtn.disabled = false;
+          pShortBtn.disabled = true;
+          pLongBtn.textContent = '持倉中・做多（點此平倉）';
+          pShortBtn.textContent = '已買入做空（鎖定中）';
+          pLongBtn.style.cssText = 'background:#B5544E;border-color:#C96A63;color:#F5F7FA;cursor:pointer;opacity:1;';
+          pShortBtn.style.cssText = 'background:#28313E;border-color:#313B4A;color:#6E7A8A;cursor:not-allowed;opacity:0.6;';
+        } else {
+          pShortBtn.disabled = false;
+          pLongBtn.disabled = true;
+          pShortBtn.textContent = '持倉中・做空（點此平倉）';
+          pLongBtn.textContent = '已買入做多（鎖定中）';
+          pShortBtn.style.cssText = 'background:#B5544E;border-color:#C96A63;color:#F5F7FA;cursor:pointer;opacity:1;';
+          pLongBtn.style.cssText = 'background:#28313E;border-color:#313B4A;color:#6E7A8A;cursor:not-allowed;opacity:0.6;';
+        }
+
+        const pnlPct = isLong
+          ? ((cur.close - p.entryPrice) / p.entryPrice) * 100
+          : ((p.entryPrice - cur.close) / p.entryPrice) * 100;
+        if (pnlPct > p.maxFavorablePct) p.maxFavorablePct = pnlPct;
+
+        const isHardStopped = isLong ? (cur.close < p.hardStopPrice) : (cur.close > p.hardStopPrice);
+        const profitWeakening = !isHardStopped && p.maxFavorablePct >= 0.6 && cur.ma5 !== null && (isLong ? cur.close < cur.ma5 : cur.close > cur.ma5);
+        const isLate = cfg.useLateAlert && parseMinutes(cur.time) >= 12 * 60 + 30;
+
+        numLine.textContent = `進場 ${p.entryPrice.toFixed(2)} ｜ 硬停損 ${p.hardStopPrice.toFixed(2)} ｜ 目前 ${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%`;
+
+        if (isHardStopped) {
+          alertBox.style.background = '#B5544E';
+          alertBox.style.borderColor = '#C96A63';
+          numLine.style.color = '#F5F7FA';
+          dirLine.style.color = '#F5F7FA';
+          dirLine.textContent = `紅燈：停損出場（已${isLong ? '跌破' : '突破'}緩衝防線）`;
+        } else if (isLate) {
+          alertBox.style.background = 'rgba(212, 163, 89, 0.16)';
+          alertBox.style.borderColor = 'rgba(212, 163, 89, 0.55)';
+          numLine.style.color = '#DCE2EA';
+          dirLine.style.color = '#E5BE7F';
+          dirLine.textContent = '尾盤防呆：留意平倉';
+        } else if (profitWeakening) {
+          alertBox.style.background = 'rgba(212, 163, 89, 0.16)';
+          alertBox.style.borderColor = 'rgba(212, 163, 89, 0.55)';
+          numLine.style.color = '#DCE2EA';
+          dirLine.style.color = '#E5BE7F';
+          dirLine.textContent = '黃燈：獲利轉弱可平倉';
+        } else {
+          alertBox.style.background = 'rgba(98, 163, 136, 0.16)';
+          alertBox.style.borderColor = 'rgba(98, 163, 136, 0.45)';
+          numLine.style.color = '#DCE2EA';
+          dirLine.style.color = '#85C4A9';
+          dirLine.textContent = '續抱';
+        }
+      }
+
+      // 抽屜進度與圖表資訊
+      const slider = document.getElementById('progressSlider');
+      slider.max = enriched.length;
+      slider.value = state.cursor;
+      document.getElementById('barCounterText').textContent = `${state.cursor} / ${enriched.length}`;
+      document.getElementById('curTimeBadge').textContent = cur.time;
+      document.getElementById('chartTitle').textContent = `${state.symbol}・3分K`;
+      document.getElementById('ohlcText').textContent = `開:${cur.open.toFixed(2)} 高:${cur.high.toFixed(2)} 低:${cur.low.toFixed(2)} 收:${cur.close.toFixed(2)}`;
+
+      drawChart(enriched, state.cursor);
+    }
+
+    // =========================================================================
+    // 7. 回放與 CSV 匯入
+    // =========================================================================
+    function stopPlay() {
+      state.isPlaying = false;
+      clearInterval(state.timerId);
+      state.timerId = null;
+      const btn = document.getElementById('playPauseBtn');
+      if (btn) btn.textContent = '播放';
+    }
+
+    function startPlay() {
+      if (state.cursor >= state.bars.length) state.cursor = 1;
+      state.isPlaying = true;
+      const btn = document.getElementById('playPauseBtn');
+      if (btn) btn.textContent = '暫停';
+      clearInterval(state.timerId);
+      state.timerId = setInterval(() => {
+        if (state.cursor < state.bars.length) {
+          state.cursor++;
+          renderAll();
+        } else {
+          stopPlay();
+          showToast('模擬回放結束');
+        }
+      }, 750);
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return [];
+      const header = lines[0].toLowerCase().split(',').map(s => s.trim());
+      const findIdx = keys => header.findIndex(h => keys.some(k => h.includes(k)));
+      const iTime = findIdx(['time', 'date', '時間']);
+      const iOpen = findIdx(['open', '開']);
+      const iHigh = findIdx(['high', '高']);
+      const iLow = findIdx(['low', '低']);
+      const iClose = findIdx(['close', '收']);
+      const iVol = findIdx(['vol', '量']);
+      const out = [];
+      for (let r = 1; r < lines.length; r++) {
+        const cols = lines[r].split(',').map(s => s.trim());
+        const close = parseFloat(cols[iClose >= 0 ? iClose : 4]);
+        if (Number.isNaN(close)) continue;
+        out.push({
+          time: iTime >= 0 ? cols[iTime] : buildTimeLabel(r - 1),
+          open: parseFloat(cols[iOpen >= 0 ? iOpen : 1]) || close,
+          high: parseFloat(cols[iHigh >= 0 ? iHigh : 2]) || close,
+          low: parseFloat(cols[iLow >= 0 ? iLow : 3]) || close,
+          close,
+          volume: parseFloat(cols[iVol >= 0 ? iVol : 5]) || 0
+        });
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 8. 細項設定 Modal 與事件綁定
+    // =========================================================================
+    function openSettingsModal(side) {
+      state.editingSide = side;
+      const cfg = state.configs[side];
+      document.getElementById('settingsModalTitle').textContent = side === 'long' ? '做多細項設定' : '做空細項設定';
+      document.getElementById('optWarmup').checked = cfg.useWarmup;
+      document.getElementById('optVolumeBonus').checked = cfg.useVolumeBonus;
+      document.getElementById('optRangeDefense').checked = cfg.useRangeDefense;
+      document.getElementById('optRangeN').value = cfg.rangeN;
+      document.getElementById('optRangeNLabel').textContent = `${cfg.rangeN} 根`;
+      document.getElementById('optBufferPct').value = cfg.bufferPct;
+      document.getElementById('optBufferLabel').textContent = `${cfg.bufferPct.toFixed(1)}%`;
+      document.getElementById('optLateAlert').checked = cfg.useLateAlert;
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function bindEvents() {
+      // 搜尋標的
+      const doSearch = () => {
+        stopPlay();
+        const val = document.getElementById('symbolInput').value.trim() || '1303 南亞';
+        const code = val.includes('2330') ? '2330' : val.includes('2603') ? '2603' : '1303';
+        state.symbol = val;
+        state.bars = createPresetBars(code);
+        state.position = null;
+        state.cursor = 10;
+        renderAll();
+        showToast(`已載入 ${state.symbol}`);
+      };
+      document.getElementById('searchBtn').addEventListener('click', doSearch);
+      document.getElementById('symbolInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') doSearch();
+      });
+
+      // 測試 / 匯入 抽屜
+      document.getElementById('toggleDrawerBtn').addEventListener('click', () => {
+        document.getElementById('toolsDrawer').classList.toggle('hidden');
+        renderAll();
+      });
+
+      // 方向切換與 ◆ 專屬設定（stopPropagation 避免誤切換方向）
+      document.getElementById('modeLongBtn').addEventListener('click', () => {
+        state.mode = 'long';
+        renderAll();
+      });
+      document.getElementById('modeShortBtn').addEventListener('click', () => {
+        state.mode = 'short';
+        renderAll();
+      });
+      document.getElementById('longSettingsBtn').addEventListener('click', e => {
+        e.stopPropagation();
+        openSettingsModal('long');
+      });
+      document.getElementById('shortSettingsBtn').addEventListener('click', e => {
+        e.stopPropagation();
+        openSettingsModal('short');
+      });
+
+      // 持倉按鈕
+      document.getElementById('posLongBtn').addEventListener('click', () => togglePosition('long'));
+      document.getElementById('posShortBtn').addEventListener('click', () => togglePosition('short'));
+
+      // 回放控制
+      document.getElementById('playPauseBtn').addEventListener('click', () => {
+        state.isPlaying ? stopPlay() : startPlay();
+      });
+      document.getElementById('stepBackBtn').addEventListener('click', () => {
+        stopPlay();
+        if (state.cursor > 1) state.cursor--;
+        renderAll();
+      });
+      document.getElementById('stepBtn').addEventListener('click', () => {
+        stopPlay();
+        if (state.cursor < state.bars.length) state.cursor++;
+        renderAll();
+      });
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        stopPlay();
+        state.position = null;
+        state.cursor = 10;
+        renderAll();
+      });
+      document.getElementById('jumpStopDemoBtn').addEventListener('click', () => {
+        stopPlay();
+        state.mode = 'long';
+        state.position = null;
+        state.cursor = Math.min(26, state.bars.length);
+        togglePosition('long');
+        state.cursor = Math.min(33, state.bars.length);
+        renderAll();
+      });
+      document.getElementById('progressSlider').addEventListener('input', e => {
+        stopPlay();
+        state.cursor = parseInt(e.target.value, 10);
+        renderAll();
+      });
+
+      // CSV 匯入
+      document.getElementById('csvFileInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const parsed = parseCSV(ev.target.result);
+          if (parsed.length < 2) {
+            showToast('CSV 格式不符或資料筆數不足');
+            return;
+          }
+          stopPlay();
+          state.symbol = file.name.replace(/\.csv$/i, '');
+          state.bars = parsed;
+          state.position = null;
+          state.cursor = Math.min(20, parsed.length);
+          document.getElementById('symbolInput').value = state.symbol;
+          renderAll();
+          showToast(`已匯入 CSV（共 ${parsed.length} 根）`);
+        };
+        reader.readAsText(file, 'utf-8');
+        e.target.value = '';
+      });
+
+      // 設定 Modal
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+      document.getElementById('settingsModal').addEventListener('click', e => {
+        if (e.target.id === 'settingsModal') closeSettingsModal();
+      });
+      document.getElementById('optRangeN').addEventListener('input', e => {
+        document.getElementById('optRangeNLabel').textContent = `${e.target.value} 根`;
+      });
+      document.getElementById('optBufferPct').addEventListener('input', e => {
+        document.getElementById('optBufferLabel').textContent = `${parseFloat(e.target.value).toFixed(1)}%`;
+      });
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        const cfg = state.configs[state.editingSide];
+        cfg.useWarmup = document.getElementById('optWarmup').checked;
+        cfg.useVolumeBonus = document.getElementById('optVolumeBonus').checked;
+        cfg.useRangeDefense = document.getElementById('optRangeDefense').checked;
+        cfg.rangeN = parseInt(document.getElementById('optRangeN').value, 10);
+        cfg.bufferPct = parseFloat(document.getElementById('optBufferPct').value);
+        cfg.useLateAlert = document.getElementById('optLateAlert').checked;
+        closeSettingsModal();
+        renderAll();
+        showToast(`已更新${state.editingSide === 'long' ? '做多' : '做空'}設定`);
+      });
+
+      window.addEventListener('resize', renderAll);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      state.bars = createPresetBars('1303');
+      state.cursor = 10; // 預設停在第 10 根，展示「均線暖機中，缺少 20MA」
+      bindEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
